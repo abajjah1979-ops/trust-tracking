@@ -159,14 +159,21 @@
         <p data-i="tagline">اطمئن على من تحب — بالموافقة والخصوصية الكاملة</p>
       </div>
       <div class="field">
-        <label data-i="name_label">اسمك</label>
-        <input id="name-input" data-i-ph="name_ph" placeholder="اكتب اسمك">
+        <label data-i="user_label">اسم المستخدم</label>
+        <input id="user-input" data-i-ph="user_ph" placeholder="اسم المستخدم" autocapitalize="none" autocorrect="off" autocomplete="username" dir="ltr" style="text-align:start">
+      </div>
+      <div class="field">
+        <label data-i="pass_label">كلمة السر</label>
+        <input id="pass-input" type="password" data-i-ph="pass_ph" placeholder="كلمة السر" autocomplete="current-password" dir="ltr" style="text-align:start">
       </div>
       <div class="consent">
         <svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.6 3.8 10.7 9 12 5.2-1.3 9-6.4 9-12V5l-9-4zm-1.2 15.2-3.5-3.5 1.4-1.4 2.1 2.1 5-5 1.4 1.4-6.4 6.4z"/></svg>
         <p data-i="consent">بالمتابعة توافق على مشاركة موقعك مع أفراد دائرتك فقط. يمكنك إيقاف المشاركة في أي لحظة.</p>
       </div>
-      <button class="btn primary block" onclick="startApp()"><span data-i="start">أوافق وأبدأ</span></button>
+      <button class="btn primary block" onclick="doLogin()"><span data-i="login_btn">تسجيل الدخول</span></button>
+      <button class="btn ghost block" onclick="doSignup()"><span data-i="signup_btn">إنشاء حساب جديد</span></button>
+      <p id="auth-err" style="color:var(--danger);font-size:12.5px;font-weight:700;text-align:center;margin:8px 18px 0;display:none"></p>
+      <p class="note" style="text-align:center;margin:10px 18px 0" data-i="auth_hint">حسابك دائم: سجّل الدخول من أي جهاز باسم المستخدم وكلمة السر.</p>
     </div>
   </div>
 
@@ -205,6 +212,10 @@
       <button class="btn ghost" id="update-btn" style="margin-top:8px;font-size:12px;color:var(--muted);background:var(--bg)" onclick="checkUpdate()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
         <span data-i="update_btn">تحديث التطبيق</span><span id="app-ver" style="opacity:.55;font-size:10px;margin-inline-start:4px"></span>
+      </button>
+      <button class="btn ghost" id="logout-btn" style="margin-top:8px;font-size:12px;color:var(--danger);background:var(--danger-soft)" onclick="if(confirm(I18N.logout_q[lang]))doLogout()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.4 1.4L18.2 11H8v2h10.2l-2.6 2.6L17 17l5-5-5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/></svg>
+        <span data-i="logout_btn">تسجيل الخروج</span>
       </button>
     </div>
   </div>
@@ -375,9 +386,26 @@ const I18N = {
   update_btn:["تحديث التطبيق","Update app"],
   update_avail:["تحديث جديد متوفّر للتطبيق","A new update is available"],
   update_now:["تحديث الآن","Update now"],
-  checking_update:["جارٍ التحقق من التحديثات…","Checking for updates…"]
+  checking_update:["جارٍ التحقق من التحديثات…","Checking for updates…"],
+  user_label:["اسم المستخدم","Username"],
+  user_ph:["اسم المستخدم","Username"],
+  pass_label:["كلمة السر","Password"],
+  pass_ph:["كلمة السر (6 أحرف فأكثر)","Password (6+ chars)"],
+  login_btn:["تسجيل الدخول","Log in"],
+  signup_btn:["إنشاء حساب جديد","Create account"],
+  logout_btn:["تسجيل الخروج","Log out"],
+  auth_hint:["حسابك دائم: سجّل الدخول من أي جهاز باسم المستخدم وكلمة السر.","Your account is permanent: log in from any device with your username and password."],
+  auth_fill:["أدخل اسم المستخدم وكلمة السر","Enter username and password"],
+  auth_baduser:["اسم المستخدم: 3 أحرف فأكثر (إنجليزية/أرقام بدون مسافات)","Username: 3+ chars (letters/numbers, no spaces)"],
+  auth_weak:["كلمة السر قصيرة — 6 أحرف فأكثر","Password too short — 6+ chars"],
+  auth_wrong:["اسم المستخدم أو كلمة السر غير صحيحة","Wrong username or password"],
+  auth_exists:["اسم المستخدم مُستخدَم — سجّل الدخول بدل إنشاء حساب","Username taken — log in instead"],
+  auth_many:["محاولات كثيرة — انتظر قليلاً ثم أعد المحاولة","Too many attempts — wait and retry"],
+  auth_offline:["تعذّر الاتصال — تحقّق من الإنترنت","Connection failed — check your internet"],
+  auth_fail:["تعذّر تسجيل الدخول — حاول مجدداً","Login failed — try again"],
+  logout_q:["تسجيل الخروج من حسابك؟","Log out of your account?"]
 };
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 const ACCESS_CODES = ["AB-TRUST-2026"];
 let lang = 0;
@@ -404,12 +432,16 @@ let myHistory=[], trailLayer=null, trailFor=null, trailRange='week';
 const AMMAN = [31.9539, 35.9106];
 
 /* ---------- circle id from URL or new ---------- */
-function getCircleId(){
+function getCircleId(uid){
   const h = new URLSearchParams(location.hash.slice(1));
   if(h.get('join')){ const j=h.get('join'); localStorage.setItem('trust_circle',j); localStorage.setItem('trust_guest_'+j,'1'); return j; }
-  let saved = localStorage.getItem('trust_circle');
-  if(!saved){ saved = 'c'+Math.random().toString(36).slice(2,8); localStorage.setItem('trust_circle',saved); localStorage.setItem('trust_owner_'+saved,'1'); }
-  return saved;
+  const saved = localStorage.getItem('trust_circle');
+  if(saved && localStorage.getItem('trust_guest_'+saved)==='1') return saved; // ضيف على هذا الجهاز
+  // المالك: دائرة ثابتة مشتقّة من هويته الدائمة → نفس الدائرة والعائلة على أي جهاز يسجّل منه
+  const own = 'own'+String(uid||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,18);
+  localStorage.setItem('trust_circle', own);
+  localStorage.setItem('trust_owner_'+own,'1');
+  return own;
 }
 // صاحب الدائرة = من أنشأها على هذا الجهاز. توافق مع الدوائر القديمة: من لم ينضمّ عبر رابط دعوة فهو المالك.
 function isOwner(){
@@ -419,50 +451,46 @@ function isOwner(){
 }
 
 /* ---------- Firebase (live) ---------- */
-async function initFirebase(){
+let authMod_=null, auth_=null;
+async function ensureFirebase(){
+  if(fb && auth_) return true;
   try{
     const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
-    const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+    authMod_ = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
     const fsMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
     const app = appMod.initializeApp(FIREBASE_CONFIG);
-    const auth = authMod.getAuth(app);
+    auth_ = authMod_.getAuth(app);
+    try{ await authMod_.setPersistence(auth_, authMod_.browserLocalPersistence); }catch(e){}
     const db = fsMod.getFirestore(app);
-    try{ await authMod.setPersistence(auth, authMod.browserLocalPersistence); }catch(e){}
-    // استعد جلسة المستخدم المحفوظة إن وُجدت (هوية ثابتة بين الدخول والخروج)، وإلا أنشئ جلسة جديدة
-    let user = auth.currentUser;
-    if(!user){ user = await new Promise(res=>{ const un=authMod.onAuthStateChanged(auth,(u)=>{ un(); res(u); }); }); }
-    if(!user){ const cred = await authMod.signInAnonymously(auth); user = cred.user; }
-    myId = user.uid;
     fb = {db, fsMod};
-    // سجّل الحضور فوراً (الاسم) حتى يظهر الفرد للمالك حتى قبل تحديد موقعه
-    try{ await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {name:myName, status:'safe', updated:Date.now()}, {merge:true}); }catch(e){}
-    // سجّل أن هذا الجهاز مالك الدائرة داخل وثيقته الخاصة (مسموح بقواعد الأمان الحالية)
-    if(isOwner()){
-      try{ await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {owner:true}, {merge:true}); }catch(e){}
-    }
-    // listen to circle members — كل إدارة المالك (إزالة/تسمية) تمرّ عبر وثيقة المالك نفسها
-    const col = fsMod.collection(db, 'circles', circleId, 'members');
-    fsMod.onSnapshot(col, (snap)=>{
-      const prevYou = members[myId];
-      const raw = {};
-      snap.forEach(d=>{ raw[d.id]=d.data(); });
-      let ownerDoc=null, ownerId=null;
-      for(const id in raw){ if(raw[id].owner){ ownerDoc=raw[id]; ownerId=id; break; } }
-      circleOwner = ownerId;
-      const bl = (ownerDoc && ownerDoc.banned) || [];
-      const ov = (ownerDoc && ownerDoc.nameOverrides) || {};
-      groupShare = !!(ownerDoc && ownerDoc.groupShare);
-      if(raw[myId] && Array.isArray(raw[myId].history) && myHistory.length===0) myHistory = raw[myId].history.slice();
-      if(bl.includes(myId) && !banned){ handleBanned(); return; }
-      members = {};
-      for(const id in raw){ if(bl.includes(id)) continue; members[id]=raw[id]; if(ov[id]) members[id].name=ov[id]; }
-      if(members[myId]) members[myId].you=true;
-      else if(prevYou && !banned){ members[myId]=prevYou; }
-      updateGroupBtn();
-      refresh();
-    });
     return true;
-  }catch(e){ console.warn('Firebase unavailable, demo mode:', e); return false; }
+  }catch(e){ console.warn('Firebase init failed:', e); return false; }
+}
+// يبدأ بعد تسجيل الدخول: يسجّل الحضور ويستمع لأفراد الدائرة
+function setupCircle(){
+  const {db,fsMod}=fb;
+  try{ fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {name:myName, status:'safe', updated:Date.now()}, {merge:true}); }catch(e){}
+  if(isOwner()){ try{ fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {owner:true}, {merge:true}); }catch(e){} }
+  const col = fsMod.collection(db, 'circles', circleId, 'members');
+  fsMod.onSnapshot(col, (snap)=>{
+    const prevYou = members[myId];
+    const raw = {};
+    snap.forEach(d=>{ raw[d.id]=d.data(); });
+    let ownerDoc=null, ownerId=null;
+    for(const id in raw){ if(raw[id].owner){ ownerDoc=raw[id]; ownerId=id; break; } }
+    circleOwner = ownerId;
+    const bl = (ownerDoc && ownerDoc.banned) || [];
+    const ov = (ownerDoc && ownerDoc.nameOverrides) || {};
+    groupShare = !!(ownerDoc && ownerDoc.groupShare);
+    if(raw[myId] && Array.isArray(raw[myId].history) && myHistory.length===0) myHistory = raw[myId].history.slice();
+    if(bl.includes(myId) && !banned){ handleBanned(); return; }
+    members = {};
+    for(const id in raw){ if(bl.includes(id)) continue; members[id]=raw[id]; if(ov[id]) members[id].name=ov[id]; }
+    if(members[myId]) members[myId].you=true;
+    else if(prevYou && !banned){ members[myId]=prevYou; }
+    updateGroupBtn();
+    refresh();
+  });
 }
 async function writeMyLocation(lat,lng,status){
   if(demoMode||!fb||banned) return;
@@ -767,39 +795,75 @@ window.copyAppLink = async ()=>{
   toast(ok ? t('app_link_copied') : t('copy_manual'));
 };
 
-/* ---------- Start ---------- */
-window.startApp = async ()=>{
-  const v = document.getElementById('name-input').value.trim();
-  myName = v || (lang?'Me':'أنا');
+/* ---------- Auth: حساب دائم (اسم مستخدم + كلمة سر) ---------- */
+const USER_DOMAIN='@trust-users.app';
+let enteredApp=false;
+function authErr(msg){ const e=document.getElementById('auth-err'); if(e){ e.textContent=msg||''; e.style.display=msg?'block':'none'; } }
+function uval(id){ return (document.getElementById(id).value||'').trim(); }
+function mapAuthErr(e){
+  const c=((e&&e.code)||'')+'';
+  if(c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')) return t('auth_wrong');
+  if(c.includes('email-already-in-use')) return t('auth_exists');
+  if(c.includes('weak-password')) return t('auth_weak');
+  if(c.includes('network')) return t('auth_offline');
+  if(c.includes('too-many-requests')) return t('auth_many');
+  return t('auth_fail');
+}
+window.doSignup = async ()=>{
+  authErr(''); const u=uval('user-input').toLowerCase(), p=uval('pass-input');
+  if(!/^[a-z0-9._-]{3,}$/.test(u)){ authErr(t('auth_baduser')); return; }
+  if(p.length<6){ authErr(t('auth_weak')); return; }
+  if(!await ensureFirebase()){ authErr(t('auth_offline')); return; }
+  try{
+    const cred = await authMod_.createUserWithEmailAndPassword(auth_, u+USER_DOMAIN, p);
+    try{ await authMod_.updateProfile(cred.user,{displayName:u}); }catch(e){}
+    localStorage.setItem('trust_user',u);
+    await enterApp(cred.user);
+  }catch(e){ authErr(mapAuthErr(e)); }
+};
+window.doLogin = async ()=>{
+  authErr(''); const u=uval('user-input').toLowerCase(), p=uval('pass-input');
+  if(!u||!p){ authErr(t('auth_fill')); return; }
+  if(!await ensureFirebase()){ authErr(t('auth_offline')); return; }
+  try{
+    const cred = await authMod_.signInWithEmailAndPassword(auth_, u+USER_DOMAIN, p);
+    localStorage.setItem('trust_user',u);
+    await enterApp(cred.user);
+  }catch(e){ authErr(mapAuthErr(e)); }
+};
+window.doLogout = async ()=>{
+  try{ if(auth_) await authMod_.signOut(auth_); }catch(e){}
+  if(watchId){ try{ navigator.geolocation.clearWatch(watchId); }catch(e){} }
+  location.reload();
+};
+async function enterApp(user){
+  if(enteredApp) return; enteredApp=true;
+  myId = user.uid;
+  myName = user.displayName || (user.email ? user.email.split('@')[0] : (lang?'Me':'أنا'));
   localStorage.setItem('trust_name', myName);
-  circleId = getCircleId();
+  circleId = getCircleId(myId);
   document.getElementById('s-welcome').classList.remove('active');
   document.getElementById('s-map').classList.add('active');
-
-  if(!demoMode){ const ok = await initFirebase(); if(!ok) demoMode=true; }
-  const badge = document.getElementById('mode-badge');
-  if(demoMode){ badge.className='badge demo'; badge.setAttribute('data-i','mode_demo'); badge.textContent=t('mode_demo'); myId='me'; }
-  else { badge.className='badge'; badge.setAttribute('data-i','mode_live'); badge.textContent=t('mode_live'); }
-
+  const badge=document.getElementById('mode-badge');
+  badge.className='badge'; badge.setAttribute('data-i','mode_live'); badge.textContent=t('mode_live');
+  setupCircle();
   initMap(AMMAN);
-  if(demoMode){ members[myId]={name:myName,you:true,status:'safe',lat:AMMAN[0],lng:AMMAN[1]}; seedDemo(); }
   applyPremiumUI();
-  // شارة الاشتراك (Trust+ مفعّل/غير مفعّل) تظهر للمالك فقط، وتُخفى عن الأفراد المدعوين
   if(!isOwner()){
-    const u=document.querySelector('.upsell'); if(u) u.style.display='none';
+    const u2=document.querySelector('.upsell'); if(u2) u2.style.display='none';
     const ib=document.getElementById('invite-btn'); if(ib) ib.style.display='none';
   }
   updateGroupBtn();
   setTimeout(()=>{ map.invalidateSize(); startTracking(); refresh(); }, 200);
-};
-
-/* prefill saved name */
-const savedName = localStorage.getItem('trust_name');
-if(savedName){ const ni=document.getElementById('name-input'); if(ni) ni.value=savedName; }
-/* نبّه مستخدمي المتصفّحات الداخلية لفتح الرابط في متصفّح حقيقي */
+}
+/* نبّه مستخدمي المتصفّحات الداخلية */
 if(isInApp()){ const b=document.getElementById('inapp-banner'); if(b) b.style.display='flex'; }
-/* دخول تلقائي للمستخدم العائد: لا يُعيد طلب الاسم/الموافقة في كل مرة */
-if(savedName){ setTimeout(()=>{ try{ if(document.getElementById('s-welcome').classList.contains('active')) startApp(); }catch(e){} }, 60); }
+/* إقلاع: استعادة الجلسة المحفوظة تلقائياً (دخول دائم عبر الأجهزة) */
+(function(){ const lu=localStorage.getItem('trust_user'); if(lu){ const ui=document.getElementById('user-input'); if(ui) ui.value=lu; } })();
+(async function boot(){
+  const ok = await ensureFirebase();
+  if(ok){ authMod_.onAuthStateChanged(auth_, (user)=>{ if(user && !enteredApp) enterApp(user); }); }
+})();
 
 /* ---------- PWA: Service Worker + زر التحديث داخل التطبيق ---------- */
 (function(){ const avEl=document.getElementById('app-ver'); if(avEl) avEl.textContent='v'+APP_VERSION; })();
