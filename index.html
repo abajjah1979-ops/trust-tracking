@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1452F3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trust Tracking">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="description" content="Trust Tracking — اطمئن على من تحب بموافقة وخصوصية كاملة. جرّبه الآن.">
+<meta property="og:title" content="Trust Tracking">
+<meta property="og:description" content="اطمئن على من تحب — بموافقة وخصوصية كاملة. جرّب التطبيق الآن.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://luminous-starship-c17e78.netlify.app/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Trust Tracking">
+<meta name="twitter:description" content="اطمئن على من تحب — بموافقة وخصوصية كاملة.">
+<title>Trust Tracking</title>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="dns-prefetch" href="https://a.tile.openstreetmap.org">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+  :root{
+    --brand:#1452F3; --brand-dark:#0B2E8A; --brand-soft:#E8EFFF;
+    --safe:#16A34A; --safe-soft:#E7F6ED; --danger:#E11D48; --danger-soft:#FDE7EC;
+    --ink:#0E1726; --muted:#6B7686; --line:#E6E9EF; --bg:#F4F6FA; --card:#FFFFFF;
+    --font:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{font-family:var(--font);background:var(--bg);color:var(--ink);overflow:hidden}
+  #app{height:100dvh;display:flex;flex-direction:column;position:relative}
+  button{font-family:inherit;cursor:pointer}
+
+  /* top bar */
+  .topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);z-index:1000}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--brand-dark);font-size:18px}
+  .logo .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--brand),#3C7BFF);display:grid;place-items:center}
+  .logo .mark svg{width:18px;height:18px;fill:#fff}
+  .grow{flex:1}
+  .lang{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .lang button{border:0;background:transparent;padding:5px 11px;font-weight:700;font-size:12px;color:var(--muted)}
+  .lang button.active{background:var(--brand);color:#fff}
+  .badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--safe-soft);color:var(--safe)}
+  .badge.demo{background:#FEF3C7;color:#92700A}
+
+  /* screens */
+  .screen{flex:1;display:none;flex-direction:column;overflow:hidden;position:relative}
+  .screen.active{display:flex}
+  .pad{padding:22px 18px;overflow-y:auto}
+
+  /* welcome */
+  .hero{text-align:center;padding:36px 22px 20px}
+  .hero .big{width:76px;height:76px;border-radius:22px;margin:0 auto 16px;background:linear-gradient(135deg,var(--brand),#3C7BFF);display:grid;place-items:center;box-shadow:0 12px 28px rgba(20,82,243,.4)}
+  .hero .big svg{width:42px;height:42px;fill:#fff}
+  .hero h1{font-size:28px;font-weight:900;color:var(--brand-dark)}
+  .hero p{color:var(--muted);font-size:14px;margin-top:8px;line-height:1.6;font-weight:600}
+  .field{margin:14px 18px}
+  .field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px;color:var(--ink)}
+  .field input{width:100%;padding:14px;border:1.5px solid var(--line);border-radius:13px;font-size:16px;font-family:inherit;text-align:start}
+  .field input:focus{outline:none;border-color:var(--brand)}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:14px;border:0;font-weight:800;font-size:16px;transition:.15s}
+  .btn.primary{background:var(--brand);color:#fff;box-shadow:0 8px 20px rgba(20,82,243,.3)}
+  .btn.primary:active{background:var(--brand-dark)}
+  .btn.ghost{background:var(--brand-soft);color:var(--brand-dark)}
+  .btn.danger{background:var(--danger);color:#fff}
+  .btn.block{margin:10px 18px}
+  .consent{display:flex;gap:10px;align-items:flex-start;background:var(--safe-soft);border:1px solid #CFEAD9;border-radius:13px;padding:12px;margin:8px 18px}
+  .consent svg{width:20px;height:20px;fill:var(--safe);flex:0 0 auto;margin-top:1px}
+  .consent p{font-size:12px;color:#146b34;font-weight:700;line-height:1.55}
+
+  /* map screen */
+  #map{flex:1;width:100%;z-index:1}
+  .leaflet-container{background:#E9EEF6;font-family:inherit}
+  .pin{width:40px;height:40px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.3);display:grid;place-items:center}
+  .pin span{transform:rotate(45deg);color:#fff;font-weight:800;font-size:13px}
+  .pin.sos{animation:pulse 1s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(225,29,72,.6)}70%{box-shadow:0 0 0 14px rgba(225,29,72,0)}100%{box-shadow:0 0 0 0 rgba(225,29,72,0)}}
+
+  .sheet{background:var(--card);border-radius:20px 20px 0 0;box-shadow:0 -6px 20px rgba(14,23,38,.1);padding:12px 14px calc(12px + env(safe-area-inset-bottom));z-index:900;max-height:42dvh;overflow-y:auto}
+  .handle{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+  .row{display:flex;gap:10px;margin-bottom:10px}
+  .row .btn{padding:12px;font-size:14px}
+  .member{display:flex;align-items:center;gap:11px;padding:9px 4px;border-bottom:1px solid var(--line)}
+  .member:last-child{border-bottom:0}
+  .dot{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;flex:0 0 auto}
+  .member .info{flex:1;min-width:0}
+  .member .nm{font-weight:800;font-size:14px;outline:none;border-radius:6px;padding:1px 4px}
+  .member .nm[contenteditable]:focus{background:var(--brand-soft);box-shadow:inset 0 0 0 1px var(--brand)}
+  .member .lc{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip{font-size:10px;font-weight:800;padding:3px 9px;border-radius:999px;flex:0 0 auto}
+  .chip.safe{background:var(--safe-soft);color:var(--safe)}
+  .chip.sos{background:var(--danger-soft);color:var(--danger)}
+  .mact{display:flex;gap:6px;flex:0 0 auto}
+  .mact button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;padding:0}
+  .mact button svg{width:15px;height:15px}
+  .mact .edit svg{fill:var(--brand)} .mact .del svg{fill:var(--danger)} .mact .trail svg{fill:var(--safe)}
+  .trbtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:800;color:var(--muted);flex:0 0 auto}
+  .trbtn.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .ownerbadge{font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;background:#FEF3C7;color:#92700A;margin-inline-start:6px}
+
+  /* modal */
+  .modal{position:absolute;inset:0;background:rgba(14,23,38,.55);display:none;align-items:center;justify-content:center;z-index:2000;padding:24px}
+  .modal.show{display:flex}
+  .box{background:var(--card);border-radius:20px;padding:22px;width:100%;max-width:360px;text-align:center}
+  .box h3{font-size:19px;font-weight:900;margin-bottom:6px}
+  .box p{color:var(--muted);font-size:13px;font-weight:600;line-height:1.6;margin-bottom:14px}
+  .linkbox{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px dashed var(--brand);border-radius:12px;padding:11px;margin-bottom:12px}
+  .linkbox code{flex:1;font-size:12px;color:var(--brand-dark);direction:ltr;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fab{position:absolute;inset-inline-end:16px;bottom:calc(44dvh + 10px);z-index:950;display:flex;flex-direction:column;gap:10px}
+  .fab button{width:48px;height:48px;border-radius:50%;border:0;box-shadow:0 4px 12px rgba(0,0,0,.2);display:grid;place-items:center}
+  .fab .locate{background:var(--card)} .fab .locate svg{width:22px;height:22px;fill:var(--brand)}
+  .fab .sos{background:var(--danger);color:#fff;font-weight:900;font-size:13px}
+  .toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;z-index:3000;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1}
+  .upsell{display:flex;align-items:center;gap:8px;justify-content:center;background:linear-gradient(135deg,#0B2E8A,#1452F3);color:#fff;border-radius:12px;padding:11px;font-weight:800;font-size:13px;margin-bottom:10px;box-shadow:0 4px 12px rgba(20,82,243,.3)}
+  .plan{border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;text-align:start}
+  .plan.best{border-color:var(--brand);background:var(--brand-soft)}
+  .plan .pt{font-weight:900;font-size:15px}
+  .plan .pp{font-weight:900;font-size:15px;color:var(--brand-dark)}
+  .plan ul{margin:8px 0 0;padding-inline-start:18px}
+  .plan li{font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:3px}
+  .prem-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .note{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="logo"><span class="mark"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.6 3.8 10.7 9 12 5.2-1.3 9-6.4 9-12V5l-9-4zm-1.2 15.2-3.5-3.5 1.4-1.4 2.1 2.1 5-5 1.4 1.4-6.4 6.4z"/></svg></span>Trust</div>
+    <span id="mode-badge" class="badge demo" data-i="mode_demo">وضع تجريبي</span>
+    <div class="grow"></div>
+    <div class="lang">
+      <button id="ar" class="active" onclick="setLang('ar')">عربي</button>
+      <button id="en" onclick="setLang('en')">EN</button>
+    </div>
+  </div>
+
+  <div id="inapp-banner" style="display:none;align-items:center;gap:8px;background:#FEF3C7;color:#92700A;padding:9px 12px;font-size:12px;font-weight:700;z-index:999">
+    <span style="flex:1" data-i="inapp_msg">لأفضل تجربة والسماح بالموقع: افتح الرابط في Safari أو Chrome</span>
+    <button onclick="copyAppLink()" style="border:1px solid #92700A;background:#fff;border-radius:8px;padding:5px 11px;font-weight:800;font-size:11px;color:#92700A;flex:0 0 auto"><span data-i="inapp_copy">افتح في المتصفّح</span></button>
+  </div>
+
+  <div id="update-banner" style="display:none;align-items:center;gap:8px;background:var(--brand-soft);color:var(--brand-dark);padding:9px 12px;font-size:12px;font-weight:800;z-index:999">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="flex:0 0 auto"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
+    <span style="flex:1" data-i="update_avail">تحديث جديد متوفّر للتطبيق</span>
+    <button onclick="doUpdate()" style="border:0;background:var(--brand);color:#fff;border-radius:8px;padding:6px 13px;font-weight:800;font-size:11px;flex:0 0 auto"><span data-i="update_now">تحديث الآن</span></button>
+  </div>
+
+  <!-- WELCOME -->
+  <div class="screen active" id="s-welcome">
+    <div class="pad">
+      <div class="hero">
+        <div class="big"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.6 3.8 10.7 9 12 5.2-1.3 9-6.4 9-12V5l-9-4zm-1.2 15.2-3.5-3.5 1.4-1.4 2.1 2.1 5-5 1.4 1.4-6.4 6.4z"/></svg></div>
+        <h1>Trust Tracking</h1>
+        <p data-i="tagline">اطمئن على من تحب — بالموافقة والخصوصية الكاملة</p>
+      </div>
+      <div class="field">
+        <label data-i="name_label">اسمك</label>
+        <input id="name-input" data-i-ph="name_ph" placeholder="اكتب اسمك">
+      </div>
+      <div class="consent">
+        <svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.6 3.8 10.7 9 12 5.2-1.3 9-6.4 9-12V5l-9-4zm-1.2 15.2-3.5-3.5 1.4-1.4 2.1 2.1 5-5 1.4 1.4-6.4 6.4z"/></svg>
+        <p data-i="consent">بالمتابعة توافق على مشاركة موقعك مع أفراد دائرتك فقط. يمكنك إيقاف المشاركة في أي لحظة.</p>
+      </div>
+      <button class="btn primary block" onclick="startApp()"><span data-i="start">أوافق وأبدأ</span></button>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="screen" id="s-map">
+    <div id="map"></div>
+    <div id="trail-bar" style="display:none;position:absolute;top:10px;left:10px;right:10px;z-index:1200;background:var(--card);border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:8px 10px;align-items:center;gap:7px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="#1452F3" style="flex:0 0 auto"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg>
+      <span style="font-size:12px;font-weight:800;flex:0 0 auto" data-i="trail_title">المسار</span>
+      <span id="trail-name" style="font-size:12px;font-weight:700;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <button id="tr-today" class="trbtn" onclick="setTrailRange('today')"><span data-i="trail_today">اليوم</span></button>
+      <button id="tr-week" class="trbtn on" onclick="setTrailRange('week')"><span data-i="trail_week">أسبوع</span></button>
+      <button class="trbtn" onclick="clearTrail()"><span data-i="close">إغلاق</span></button>
+    </div>
+    <div class="fab">
+      <button class="locate" onclick="recenter()" title="موقعي"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg></button>
+      <button class="sos" onclick="triggerSOS()">SOS</button>
+    </div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="row">
+        <button class="btn ghost" id="invite-btn" onclick="openInvite()"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg><span data-i="invite">دعوة فرد</span></button>
+        <button class="btn primary" onclick="shareApp()"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg><span data-i="share_app">شارك التطبيق</span></button>
+      </div>
+      <button class="btn ghost" id="share-toggle" onclick="toggleShare()" style="width:100%;margin-bottom:10px"><span data-i="sharing_on">المشاركة مُفعّلة</span></button>
+      <button class="btn ghost" id="group-toggle" onclick="toggleGroupShare()" style="display:none;width:100%;margin-bottom:10px;font-size:13px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+        <span data-i="gshare_off">الرؤية بين الأفراد: مغلقة</span>
+      </button>
+      <div class="upsell" onclick="openPremium()">✦ <span data-i="premium_cta">Trust+ : مزايا إضافية — 1 دينار/شهر</span></div>
+      <div id="members"></div>
+      <button class="btn ghost" style="margin-top:10px;font-size:13px" onclick="openContact()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg>
+        <span data-i="contact_cta">الاقتراحات والشكاوى</span>
+      </button>
+      <button class="btn ghost" id="update-btn" style="margin-top:8px;font-size:12px;color:var(--muted);background:var(--bg)" onclick="checkUpdate()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
+        <span data-i="update_btn">تحديث التطبيق</span><span id="app-ver" style="opacity:.55;font-size:10px;margin-inline-start:4px"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- INVITE MODAL -->
+  <div class="modal" id="m-invite">
+    <div class="box">
+      <h3 data-i="inv_title">دعوة فرد للدائرة</h3>
+      <p data-i="inv_desc">شارك هذا الرابط. من يفتحه ويوافق ينضم لدائرتك ويظهر على الخريطة.</p>
+      <div class="linkbox"><code id="inv-link">—</code></div>
+      <button class="btn primary" onclick="copyLink()" style="margin-bottom:8px"><span data-i="inv_copy">نسخ الرابط</span></button>
+      <button class="btn ghost" onclick="closeModal('m-invite')"><span data-i="close">إغلاق</span></button>
+    </div>
+  </div>
+
+  <!-- PREMIUM MODAL -->
+  <div class="modal" id="m-premium">
+    <div class="box" style="text-align:start">
+      <div class="prem-head">
+        <h3 data-i="prem_title">اشتراك Trust+</h3>
+        <span class="badge" style="background:var(--brand-soft);color:var(--brand-dark)">1 JOD</span>
+      </div>
+      <p data-i="prem_desc" style="text-align:start">النسخة المجانية تكفي للأساسيات. ترقية Trust+ تفتح كل المزايا بـدينار واحد شهرياً.</p>
+      <div class="plan">
+        <div class="pt" data-i="plan_free">المجاني</div>
+        <ul><li data-i="f_free1">دائرة واحدة</li><li data-i="f_free2">خريطة حية ومكانان</li><li data-i="f_free3">زر طوارئ SOS أساسي</li></ul>
+      </div>
+      <div class="plan best">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="pt" data-i="plan_plus">Trust+</div>
+          <div class="pp" data-i="plan_price">1 دينار / شهر</div>
+        </div>
+        <ul><li data-i="f_p1">أماكن غير محدودة وتنبيهات متقدمة</li><li data-i="f_p2">سجل مواقع تاريخي</li><li data-i="f_p3">كشف حوادث ودعم طوارئ</li><li data-i="f_p4">دوائر متعددة</li></ul>
+      </div>
+      <div class="plan" style="border-color:var(--safe);background:var(--safe-soft)">
+        <div class="pt" data-i="cliq_title">الدفع عبر كليك (CliQ)</div>
+        <p class="note" style="margin:6px 0" data-i="cliq_desc">حوّل 1 دينار شهرياً عبر تطبيق بنكك (CliQ) إلى الاسم المستعار:</p>
+        <div class="linkbox" style="border-color:var(--safe)"><code id="cliq-alias" style="color:#0B7A4B;font-size:15px;font-weight:900">ABAJJA79</code>
+          <button class="iconbtn" style="width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:8px" onclick="copyCliq()"><svg viewBox="0 0 24 24" width="18" height="18" fill="#6B7686"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/></svg></button>
+        </div>
+      </div>
+      <button class="btn primary" onclick="subscribePlus()" style="margin-bottom:8px"><span data-i="prem_sub">أرسلت التحويل — تفعيل Trust+</span></button>
+      <div style="border-top:1px solid var(--line);margin:10px 0 8px;padding-top:12px">
+        <div class="pt" style="font-size:13.5px;margin-bottom:6px" data-i="redeem_q">لديك رمز تفعيل؟</div>
+        <div style="display:flex;gap:8px">
+          <input id="redeem-input" data-i-ph="redeem_ph" placeholder="أدخل الرمز السري" style="flex:1;padding:11px;border:1.5px solid var(--line);border-radius:11px;font-size:14px;font-family:inherit;text-align:start">
+          <button class="btn ghost" style="width:auto;padding:11px 16px" onclick="redeemCode()"><span data-i="redeem_btn">تفعيل</span></button>
+        </div>
+      </div>
+      <button class="btn ghost" onclick="closeModal('m-premium')"><span data-i="close">إغلاق</span></button>
+      <p class="note" data-i="prem_note">ملاحظة: تفعيل الدفع يبدأ عند الإطلاق الرسمي — هذه الشاشة جاهزة للربط ببوابة الدفع لاحقاً.</p>
+    </div>
+  </div>
+
+  <!-- CONTACT MODAL -->
+  <div class="modal" id="m-contact">
+    <div class="box">
+      <h3 data-i="contact_title">الاقتراحات والشكاوى</h3>
+      <p data-i="contact_desc">رأيك يهمّنا. تواصل معنا مباشرة عبر واتساب أو البريد الإلكتروني.</p>
+      <button class="btn" style="background:#25D366;color:#fff;margin-bottom:8px" onclick="contactWA()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.7-.1-.4-.1-.9-.3-1.6-.6-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 .9-2.2.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .5l-.3.5c-.1.2-.3.3-.1.6.1.2.6 1 1.3 1.6.9.8 1.6 1 1.8 1.1.2.1.4.1.5-.1l.6-.7c.2-.2.3-.2.6-.1l1.8.9c.3.1.4.2.5.3.1.2.1.6-.1 1.1z"/></svg>
+        <span data-i="contact_wa">مراسلة عبر واتساب</span>
+      </button>
+      <button class="btn ghost" style="margin-bottom:8px" onclick="contactEmail()"><span data-i="contact_email">مراسلة عبر الإيميل</span></button>
+      <button class="btn ghost" onclick="closeModal('m-contact')"><span data-i="close">إغلاق</span></button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module">
+/* ============================================================
+   Trust — PWA عائلي مجاني
+   للتشغيل الحقيقي مجاناً: أنشئ مشروع Firebase مجاني (خطة Spark)
+   والصق إعداداته في FIREBASE_CONFIG أدناه. بدون ذلك يعمل التطبيق
+   في «الوضع التجريبي» (موقعك الحقيقي + أفراد وهميون) لتجربته فوراً.
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDUPcPHkqrU4yv6RxjTYSAWrYqDr207W2w",
+  authDomain: "trust-5d854.firebaseapp.com",
+  projectId: "trust-5d854",
+  storageBucket: "trust-5d854.firebasestorage.app",
+  messagingSenderId: "934027625795",
+  appId: "1:934027625795:web:6faa644ab9ed73640a1bf6"
+};
+
+const I18N = {
+  mode_demo:["وضع تجريبي","Demo mode"],
+  mode_live:["مباشر","Live"],
+  tagline:["اطمئن على من تحب — بالموافقة والخصوصية الكاملة","Peace of mind for those you love — consent-based & private"],
+  name_label:["اسمك","Your name"],
+  name_ph:["اكتب اسمك","Type your name"],
+  consent:["بالمتابعة توافق على مشاركة موقعك مع أفراد دائرتك فقط. يمكنك إيقاف المشاركة في أي لحظة.","By continuing you agree to share your location only with your circle. You can stop anytime."],
+  start:["أوافق وأبدأ","Agree & start"],
+  invite:["دعوة فرد","Invite"],
+  sharing_on:["المشاركة مُفعّلة","Sharing on"],
+  sharing_off:["المشاركة متوقفة","Sharing off"],
+  inv_title:["دعوة فرد للدائرة","Invite to your circle"],
+  inv_desc:["هذا الرابط يضيف الشخص إلى دائرتك أنت ليشارك موقعه معك فقط. (لمن تريده أن يجرّب التطبيق باستقلال، استخدم زر «شارك التطبيق»).","This link adds the person to YOUR circle to share their location with you only. (To let someone try the app independently, use the “Share app” button)."],
+  inv_copy:["نسخ الرابط","Copy link"],
+  close:["إغلاق","Close"],
+  you:["أنت","You"],
+  copied:["تم نسخ الرابط","Link copied"],
+  sos_sent:["تم إرسال تنبيه الطوارئ لدائرتك","Emergency alert sent to your circle"],
+  share_on_t:["تم تفعيل مشاركة موقعك","Location sharing on"],
+  share_off_t:["تم إيقاف مشاركة موقعك","Location sharing off"],
+  updated_now:["تحديث الآن","updated now"],
+  demo_note:["أفراد تجريبيون — للتجربة فقط","demo members — preview only"],
+  premium_cta:["Trust+ : مزايا إضافية — 1 دينار/شهر","Trust+ : more features — 1 JOD/month"],
+  prem_title:["اشتراك Trust+","Trust+ subscription"],
+  prem_desc:["النسخة المجانية تكفي للأساسيات. ترقية Trust+ تفتح كل المزايا بـدينار واحد شهرياً.","The free version covers the basics. Trust+ unlocks everything for one dinar a month."],
+  plan_free:["المجاني","Free"],
+  f_free1:["دائرة واحدة","One circle"],
+  f_free2:["خريطة حية ومكانان","Live map + 2 places"],
+  f_free3:["زر طوارئ SOS أساسي","Basic SOS"],
+  plan_plus:["Trust+","Trust+"],
+  plan_price:["1 دينار / شهر","1 JOD / month"],
+  f_p1:["أماكن غير محدودة وتنبيهات متقدمة","Unlimited places + advanced alerts"],
+  f_p2:["سجل مواقع تاريخي","Location history"],
+  f_p3:["كشف حوادث ودعم طوارئ","Crash detection + emergency support"],
+  f_p4:["دوائر متعددة","Multiple circles"],
+  cliq_title:["الدفع عبر كليك (CliQ)","Pay via CliQ"],
+  cliq_desc:["حوّل 1 دينار شهرياً عبر تطبيق بنكك (CliQ) إلى الاسم المستعار:","Transfer 1 JOD monthly via your bank app (CliQ) to the alias:"],
+  cliq_copied:["تم نسخ اسم كليك ABAJJA79","CliQ alias ABAJJA79 copied"],
+  prem_sub:["أرسلت التحويل — تفعيل Trust+","I sent the transfer — activate Trust+"],
+  prem_note:["بعد التحويل عبر كليك يتم تفعيل اشتراكك. (لاحقاً سنربط بوابة دفع آلية للتفعيل الفوري).","After your CliQ transfer your subscription is activated. (An automatic gateway for instant activation comes later)."],
+  sub_soon:["شكراً! سنؤكّد تحويلك عبر كليك ونفعّل Trust+","Thanks! We'll confirm your CliQ transfer and activate Trust+"],
+  redeem_q:["لديك رمز تفعيل؟","Have an activation code?"],
+  redeem_ph:["أدخل الرمز السري","Enter the secret code"],
+  redeem_btn:["تفعيل","Activate"],
+  redeem_ok:["تم تفعيل Trust+ بنجاح ✓","Trust+ activated ✓"],
+  redeem_bad:["رمز غير صحيح","Invalid code"],
+  plus_active:["✦ Trust+ مفعّل","✦ Trust+ active"],
+  loc_off:["تعذّر تحديد موقعك — اسمح بإذن الموقع، وافتح الرابط في Safari أو Chrome","Couldn't get your location — allow location access and open the link in Safari or Chrome"],
+  loc_waiting:["بانتظار تحديد الموقع — فعّل الإذن","Waiting for location — enable permission"],
+  loc_denied:["رُفض إذن الموقع — فعّله من إعدادات المتصفّح والهاتف","Location denied — enable it in browser & phone settings"],
+  loc_timeout:["تعذّر الحصول على إشارة — اقترب من نافذة أو اخرج للخارج وانتظر قليلاً","No signal — move near a window or outdoors and wait a moment"],
+  owner_badge:["مالك الدائرة","Circle owner"],
+  rename_q:["الاسم الجديد:","New name:"],
+  remove_q:["إزالة هذا الفرد من الدائرة نهائياً؟ لن يظهر موقعه بعد الآن.","Remove this member from the circle permanently? Their location will no longer appear."],
+  renamed_t:["تم تحديث الاسم","Name updated"],
+  removed_t:["تمت إزالة الفرد من الدائرة","Member removed from circle"],
+  you_removed:["تمت إزالتك من هذه الدائرة من قِبل المالك","You were removed from this circle by the owner"],
+  edit_name:["تعديل الاسم","Edit name"],
+  remove_m:["إزالة","Remove"],
+  trail_btn:["سجل الحركة","Movement history"],
+  trail_title:["المسار","Route"],
+  trail_today:["اليوم","Today"],
+  trail_week:["أسبوع","Week"],
+  trail_none:["لا يوجد سجل حركة لهذه الفترة بعد","No movement recorded for this period yet"],
+  contact_cta:["الاقتراحات والشكاوى","Suggestions & complaints"],
+  contact_title:["الاقتراحات والشكاوى","Suggestions & complaints"],
+  contact_desc:["رأيك يهمّنا. تواصل معنا مباشرة عبر واتساب أو البريد الإلكتروني.","Your feedback matters. Reach us directly via WhatsApp or email."],
+  contact_wa:["مراسلة عبر واتساب","Message on WhatsApp"],
+  contact_email:["مراسلة عبر الإيميل","Send an email"],
+  gshare_off:["الرؤية بين الأفراد: مغلقة","Members see each other: Off"],
+  gshare_on:["الرؤية بين الأفراد: مفتوحة","Members see each other: On"],
+  gshare_on_t:["فعّلت الرؤية بين الأفراد — صاروا يرون بعضهم","Members can now see each other"],
+  gshare_off_t:["أوقفت الرؤية — كلٌّ يرى نفسه فقط","Members now see only themselves"],
+  share_app:["شارك التطبيق","Share app"],
+  app_link_copied:["تم نسخ رابط التطبيق — أرسله لأي شخص ليجرّبه مستقلاً","App link copied — send it to anyone to try independently"],
+  copy_manual:["اضغط مطوّلاً على الرابط لنسخه يدوياً","Press and hold the link to copy it manually"],
+  inv_title2:["إضافة فرد إلى دائرتك","Add to your circle"],
+  inapp_msg:["لأفضل تجربة والسماح بالموقع: افتح الرابط في Safari أو Chrome","For the best experience and location access, open in Safari or Chrome"],
+  inapp_copy:["افتح في المتصفّح","Open in browser"],
+  update_btn:["تحديث التطبيق","Update app"],
+  update_avail:["تحديث جديد متوفّر للتطبيق","A new update is available"],
+  update_now:["تحديث الآن","Update now"],
+  checking_update:["جارٍ التحقق من التحديثات…","Checking for updates…"]
+};
+const APP_VERSION = '1.6';
+// رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
+const ACCESS_CODES = ["AB-TRUST-2026"];
+let lang = 0;
+window.setLang = (l)=>{
+  lang = l==='ar'?0:1;
+  document.getElementById('ar').classList.toggle('active',lang===0);
+  document.getElementById('en').classList.toggle('active',lang===1);
+  document.documentElement.lang = lang===0?'ar':'en';
+  document.documentElement.dir = lang===0?'rtl':'ltr';
+  document.querySelectorAll('[data-i]').forEach(e=>{const k=e.getAttribute('data-i');if(I18N[k])e.textContent=I18N[k][lang];});
+  document.querySelectorAll('[data-i-ph]').forEach(e=>{const k=e.getAttribute('data-i-ph');if(I18N[k])e.setAttribute('placeholder',I18N[k][lang]);});
+  renderMembers(); if(typeof updateGroupBtn==='function') updateGroupBtn();
+};
+const t = (k)=> (I18N[k]?I18N[k][lang]:k);
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200);}
+window.closeModal = (id)=>document.getElementById(id).classList.remove('show');
+
+/* ---------- state ---------- */
+let map, myId, myName, circleId, sharing=true, markers={}, members={}, watchId=null;
+let demoMode = !FIREBASE_CONFIG.apiKey;
+let fb = null; // firebase handles when live
+let banned=false, circleOwner=null, groupShare=false;
+let myHistory=[], trailLayer=null, trailFor=null, trailRange='week';
+const AMMAN = [31.9539, 35.9106];
+
+/* ---------- circle id from URL or new ---------- */
+function getCircleId(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if(h.get('join')){ const j=h.get('join'); localStorage.setItem('trust_circle',j); localStorage.setItem('trust_guest_'+j,'1'); return j; }
+  let saved = localStorage.getItem('trust_circle');
+  if(!saved){ saved = 'c'+Math.random().toString(36).slice(2,8); localStorage.setItem('trust_circle',saved); localStorage.setItem('trust_owner_'+saved,'1'); }
+  return saved;
+}
+// صاحب الدائرة = من أنشأها على هذا الجهاز. توافق مع الدوائر القديمة: من لم ينضمّ عبر رابط دعوة فهو المالك.
+function isOwner(){
+  if(localStorage.getItem('trust_owner_'+circleId)==='1') return true;
+  if(localStorage.getItem('trust_guest_'+circleId)==='1') return false;
+  localStorage.setItem('trust_owner_'+circleId,'1'); return true;
+}
+
+/* ---------- Firebase (live) ---------- */
+async function initFirebase(){
+  try{
+    const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+    const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+    const fsMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+    const app = appMod.initializeApp(FIREBASE_CONFIG);
+    const auth = authMod.getAuth(app);
+    const db = fsMod.getFirestore(app);
+    const cred = await authMod.signInAnonymously(auth);
+    myId = cred.user.uid;
+    fb = {db, fsMod};
+    // سجّل الحضور فوراً (الاسم) حتى يظهر الفرد للمالك حتى قبل تحديد موقعه
+    try{ await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {name:myName, status:'safe', updated:Date.now()}, {merge:true}); }catch(e){}
+    // سجّل أن هذا الجهاز مالك الدائرة داخل وثيقته الخاصة (مسموح بقواعد الأمان الحالية)
+    if(isOwner()){
+      try{ await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {owner:true}, {merge:true}); }catch(e){}
+    }
+    // listen to circle members — كل إدارة المالك (إزالة/تسمية) تمرّ عبر وثيقة المالك نفسها
+    const col = fsMod.collection(db, 'circles', circleId, 'members');
+    fsMod.onSnapshot(col, (snap)=>{
+      const prevYou = members[myId];
+      const raw = {};
+      snap.forEach(d=>{ raw[d.id]=d.data(); });
+      let ownerDoc=null, ownerId=null;
+      for(const id in raw){ if(raw[id].owner){ ownerDoc=raw[id]; ownerId=id; break; } }
+      circleOwner = ownerId;
+      const bl = (ownerDoc && ownerDoc.banned) || [];
+      const ov = (ownerDoc && ownerDoc.nameOverrides) || {};
+      groupShare = !!(ownerDoc && ownerDoc.groupShare);
+      if(raw[myId] && Array.isArray(raw[myId].history) && myHistory.length===0) myHistory = raw[myId].history.slice();
+      if(bl.includes(myId) && !banned){ handleBanned(); return; }
+      members = {};
+      for(const id in raw){ if(bl.includes(id)) continue; members[id]=raw[id]; if(ov[id]) members[id].name=ov[id]; }
+      if(members[myId]) members[myId].you=true;
+      else if(prevYou && !banned){ members[myId]=prevYou; }
+      updateGroupBtn();
+      refresh();
+    });
+    return true;
+  }catch(e){ console.warn('Firebase unavailable, demo mode:', e); return false; }
+}
+async function writeMyLocation(lat,lng,status){
+  if(demoMode||!fb||banned) return;
+  const {db,fsMod}=fb;
+  await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId),
+    {name:myName, lat, lng, status:status||'safe', updated:Date.now()}, {merge:true});
+}
+
+/* ---------- Demo data ---------- */
+function seedDemo(){
+  members[myId] = {name:myName, lat:AMMAN[0], lng:AMMAN[1], status:'safe', updated:Date.now(), you:true};
+  members['d1'] = {name: lang? 'Sara':'سارة', lat:31.9610, lng:35.9230, status:'safe', updated:Date.now(), demo:true};
+  members['d2'] = {name: lang? 'Laila':'ليلى', lat:31.9460, lng:35.8990, status:'safe', updated:Date.now(), demo:true};
+  setInterval(()=>{ // simulate movement
+    ['d1','d2'].forEach(id=>{ if(members[id]){ members[id].lat += (Math.random()-0.5)*0.002; members[id].lng += (Math.random()-0.5)*0.002; members[id].updated=Date.now(); }});
+    refresh();
+  }, 3000);
+}
+
+/* ---------- Map ---------- */
+function initMap(center){
+  map = L.map('map',{zoomControl:false}).setView(center, 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:19, attribution:'© OpenStreetMap'
+  }).addTo(map);
+}
+function colorFor(id){ const c=['#1452F3','#16A34A','#F59E0B','#9333EA','#0891B2']; let h=0; for(const ch of id) h=(h*31+ch.charCodeAt(0))%c.length; return c[h]; }
+function iconFor(m,id){
+  const col = m.status==='sos' ? '#E11D48' : colorFor(id);
+  const initial = (m.name||'?').trim().charAt(0) || '?';
+  return L.divIcon({className:'', html:`<div class="pin ${m.status==='sos'?'sos':''}" style="background:${col}"><span>${initial}</span></div>`, iconSize:[40,40], iconAnchor:[20,40]});
+}
+/* من يظهر على شاشتي:
+   - المالك يرى الجميع.
+   - الضيف يرى نفسه فقط، ولا يرى المالك، ولا يرى بقية الأفراد إلا إذا فعّل المالك «الرؤية بين الأفراد». */
+function visibleIds(){
+  const ids = Object.keys(members);
+  if(isOwner()) return ids;
+  return ids.filter(id=>{
+    if(id===myId) return true;         // أرى نفسي دائماً
+    if(id===circleOwner) return false; // لا أرى المالك أبداً
+    return groupShare;                 // بقية الأفراد فقط إن فعّل المالك المشاركة
+  });
+}
+function refresh(){
+  if(!map) return;
+  const vis = new Set(visibleIds());
+  for(const id of vis){
+    const m = members[id];
+    if(!m || typeof m.lat!=='number') continue;
+    if(markers[id]){ markers[id].setLatLng([m.lat,m.lng]); markers[id].setIcon(iconFor(m,id)); }
+    else { markers[id] = L.marker([m.lat,m.lng],{icon:iconFor(m,id)}).addTo(map); }
+  }
+  for(const id in markers){ if(!vis.has(id)){ map.removeLayer(markers[id]); delete markers[id]; } }
+  renderMembers();
+}
+function timeAgo(ts){ return t('updated_now'); }
+window.renderMembers = function(){
+  const box = document.getElementById('members'); if(!box) return;
+  let html='';
+  const ids = visibleIds().sort((a)=> members[a].you?-1:1);
+  for(const id of ids){
+    const m = members[id];
+    const col = m.status==='sos'?'#E11D48':colorFor(id);
+    const you = m.you ? ' ('+t('you')+')' : '';
+    const ownerRow = (id===circleOwner) || (m.you && isOwner());
+    let sub = m.demo ? t('demo_note') : (typeof m.lat!=='number' ? t('loc_waiting') : timeAgo(m.updated));
+    if(ownerRow) sub += ' · '+t('owner_badge');
+    const chip = m.status==='sos' ? `<span class="chip sos">SOS</span>` : `<span class="chip safe">${lang?'Safe':'بأمان'}</span>`;
+    const editable = m.you ? 'contenteditable="true" spellcheck="false" oninput="renameMe(this)"' : '';
+    let actions = chip;
+    if(isOwner() && !m.you){
+      actions = `<div class="mact">
+        <button class="trail" title="${t('trail_btn')}" onclick="showTrail('${id}')"><svg viewBox="0 0 24 24"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg></button>
+        <button class="edit" title="${t('edit_name')}" onclick="ownerRename('${id}')"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
+        <button class="del" title="${t('remove_m')}" onclick="ownerRemove('${id}')"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+      </div>`;
+    }
+    html += `<div class="member"><div class="dot" style="background:${col}">${(m.name||'?').charAt(0)}</div>
+      <div class="info"><div class="nm" ${editable}>${escapeHtml(m.name||'')}${you}</div><div class="lc">${sub}</div></div>${actions}</div>`;
+  }
+  box.innerHTML = html;
+};
+function escapeHtml(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+window.renameMe = (el)=>{ let v=el.textContent.replace(/\s*\(.*\)\s*$/,'').trim(); myName=v||myName; members[myId].name=myName; localStorage.setItem('trust_name',myName); writeMyLocation(members[myId].lat,members[myId].lng,members[myId].status); };
+
+/* ---------- Owner controls (مالك الدائرة) ---------- */
+window.ownerRename = async (id)=>{
+  if(!isOwner()) return;
+  const cur = members[id] ? (members[id].name||'') : '';
+  const nv = (prompt(t('rename_q'), cur)||'').trim();
+  if(!nv) return;
+  if(members[id]) members[id].name=nv;
+  if(!demoMode && fb){ try{ await fb.fsMod.setDoc(fb.fsMod.doc(fb.db,'circles',circleId,'members',myId),{owner:true, nameOverrides:{[id]:nv}},{merge:true}); }catch(e){} }
+  renderMembers(); refresh(); toast(t('renamed_t'));
+};
+window.ownerRemove = async (id)=>{
+  if(!isOwner() || id===myId) return;
+  if(!confirm(t('remove_q'))) return;
+  if(!demoMode && fb){
+    try{ await fb.fsMod.setDoc(fb.fsMod.doc(fb.db,'circles',circleId,'members',myId),{owner:true, banned:fb.fsMod.arrayUnion(id)},{merge:true}); }catch(e){}
+  }
+  if(markers[id] && map){ map.removeLayer(markers[id]); delete markers[id]; }
+  delete members[id];
+  renderMembers(); refresh(); toast(t('removed_t'));
+};
+// إذا أزالك المالك: أوقف المشاركة ولا تَعُد للظهور
+function handleBanned(){
+  banned=true; sharing=false;
+  if(watchId){ try{ navigator.geolocation.clearWatch(watchId); }catch(e){} watchId=null; }
+  if(!demoMode && fb && myId){ try{ fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db,'circles',circleId,'members',myId)); }catch(e){} }
+  members={}; if(map){ for(const k in markers){ map.removeLayer(markers[k]); } markers={}; }
+  localStorage.removeItem('trust_circle');
+  renderMembers(); toast(t('you_removed'));
+}
+
+/* ---------- Trail view (عرض مسار الفرد — للمالك) ---------- */
+window.showTrail = (id)=>{ trailFor=id; trailRange='week'; drawTrail(); };
+window.setTrailRange = (r)=>{ trailRange=r; drawTrail(); };
+window.clearTrail = ()=>{
+  if(trailLayer && map){ map.removeLayer(trailLayer); trailLayer=null; }
+  trailFor=null;
+  const bar=document.getElementById('trail-bar'); if(bar) bar.style.display='none';
+};
+function trailPoints(){
+  const m=members[trailFor]; if(!m) return [];
+  const hist = (trailFor===myId) ? myHistory : (Array.isArray(m.history)? m.history : []);
+  const now=Date.now(); const cut = trailRange==='today' ? now-86400000 : now-7*86400000;
+  return hist.filter(p=>p && typeof p.lat==='number' && p.t>=cut);
+}
+function drawTrail(){
+  if(!map) return;
+  if(trailLayer){ map.removeLayer(trailLayer); trailLayer=null; }
+  const name=(members[trailFor] && members[trailFor].name)||'';
+  const bar=document.getElementById('trail-bar'); const nm=document.getElementById('trail-name');
+  if(nm) nm.textContent=name;
+  const tb=document.getElementById('tr-today'), wb=document.getElementById('tr-week');
+  if(tb) tb.classList.toggle('on', trailRange==='today');
+  if(wb) wb.classList.toggle('on', trailRange==='week');
+  if(bar) bar.style.display='flex';
+  const pts=trailPoints();
+  if(pts.length===0){ toast(t('trail_none')); return; }
+  const latlngs=pts.map(p=>[p.lat,p.lng]);
+  const layer=L.layerGroup();
+  L.polyline(latlngs,{color:'#1452F3',weight:4,opacity:.8}).addTo(layer);
+  pts.forEach((p,i)=>{
+    const isEnd=i===pts.length-1, isStart=i===0;
+    L.circleMarker([p.lat,p.lng],{radius:isEnd?7:(isStart?6:3),color:'#fff',weight:2,fillColor:isEnd?'#E11D48':(isStart?'#16A34A':'#1452F3'),fillOpacity:1})
+      .bindTooltip(new Date(p.t).toLocaleString(lang?'en-GB':'ar-JO',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))
+      .addTo(layer);
+  });
+  layer.addTo(map); trailLayer=layer;
+  try{ map.fitBounds(L.latLngBounds(latlngs).pad(0.2)); }catch(e){}
+}
+
+/* ---------- Contact (اقتراحات وشكاوى) ---------- */
+const SUPPORT_WA = "962798580082";
+const SUPPORT_EMAIL = "abajjah1979@gmail.com";
+window.openContact = ()=>document.getElementById('m-contact').classList.add('show');
+window.contactWA = ()=>{ const msg=encodeURIComponent(lang?'Hello, I have a suggestion/complaint about Trust Tracking:':'مرحباً، لديّ اقتراح/شكوى بخصوص Trust Tracking:'); window.open('https://wa.me/'+SUPPORT_WA+'?text='+msg,'_blank'); };
+window.contactEmail = ()=>{ const sub=encodeURIComponent('Trust Tracking — '+(lang?'Suggestion / Complaint':'اقتراح / شكوى')); window.location.href='mailto:'+SUPPORT_EMAIL+'?subject='+sub; };
+
+/* ---------- Group visibility (المالك يتحكّم برؤية الأفراد لبعضهم) ---------- */
+function updateGroupBtn(){
+  const b=document.getElementById('group-toggle'); if(!b) return;
+  b.style.display = isOwner()? 'flex':'none';
+  const s=b.querySelector('span'); const key=groupShare?'gshare_on':'gshare_off';
+  s.setAttribute('data-i',key); s.textContent=t(key);
+  b.style.background = groupShare? 'var(--safe-soft)':'var(--brand-soft)';
+  b.style.color = groupShare? 'var(--safe)':'var(--brand-dark)';
+}
+window.toggleGroupShare = async ()=>{
+  if(!isOwner()) return;
+  groupShare=!groupShare; updateGroupBtn();
+  if(!demoMode && fb){ try{ await fb.fsMod.setDoc(fb.fsMod.doc(fb.db,'circles',circleId,'members',myId),{owner:true, groupShare},{merge:true}); }catch(e){} }
+  refresh(); toast(t(groupShare?'gshare_on_t':'gshare_off_t'));
+};
+
+/* ---------- Location history (سجل الحركة السابق) ---------- */
+function haversine(a,b,c,d){ const R=6371000,toR=x=>x*Math.PI/180; const dLat=toR(c-a),dLng=toR(d-b); const s=Math.sin(dLat/2)**2+Math.cos(toR(a))*Math.cos(toR(c))*Math.sin(dLng/2)**2; return 2*R*Math.asin(Math.sqrt(s)); }
+function pushHistory(lat,lng){
+  const now=Date.now(); const last=myHistory[myHistory.length-1];
+  if(last){ if(now-last.t < 120000 && haversine(last.lat,last.lng,lat,lng) < 60) return; } // نقطة كل دقيقتين أو عند تحرّك +60م
+  myHistory.push({lat:+lat.toFixed(5), lng:+lng.toFixed(5), t:now});
+  const weekAgo=now-7*86400000;
+  myHistory=myHistory.filter(p=>p.t>=weekAgo);           // احتفظ بأسبوع فقط
+  if(myHistory.length>800) myHistory=myHistory.slice(-800);
+  persistHistory();
+}
+async function persistHistory(){
+  if(demoMode||!fb||banned) return;
+  try{ await fb.fsMod.setDoc(fb.fsMod.doc(fb.db,'circles',circleId,'members',myId),{history:myHistory},{merge:true}); }catch(e){}
+}
+
+/* ---------- Geolocation ---------- */
+function onPos(pos){
+  const {latitude:lat, longitude:lng}=pos.coords;
+  if(!members[myId]) members[myId]={name:myName,you:true,status:'safe'};
+  members[myId].lat=lat; members[myId].lng=lng; members[myId].updated=Date.now(); members[myId].noloc=false;
+  if(sharing){ writeMyLocation(lat,lng,members[myId].status); pushHistory(lat,lng); }
+  if(map && !window._centered){ map.setView([lat,lng],15); window._centered=true; }
+  refresh();
+}
+function onGeoErr(err){
+  console.warn('geo error', err && err.code, err && err.message);
+  if(err && err.code===1) toast(t('loc_denied'));
+  else if(err && err.code===3) toast(t('loc_timeout'));
+  else toast(t('loc_off'));
+  fallbackPos();
+}
+function startTracking(){
+  if(!navigator.geolocation){ fallbackPos(); return; }
+  // محاولة أولى سريعة بدقة منخفضة (تعمل داخل المباني عبر الواي فاي/الشبكة)
+  try{ navigator.geolocation.getCurrentPosition(onPos, ()=>{}, {enableHighAccuracy:false, maximumAge:60000, timeout:30000}); }catch(e){}
+  // متابعة مستمرة بدقة عالية ومهلة أطول
+  if(watchId!==null){ try{ navigator.geolocation.clearWatch(watchId); }catch(e){} }
+  watchId = navigator.geolocation.watchPosition(onPos, onGeoErr, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
+}
+function fallbackPos(){
+  if(!members[myId]) members[myId]={name:myName,you:true,status:'safe'};
+  if(demoMode){ // demo only: place at Amman so the preview has something to show
+    members[myId].lat=AMMAN[0]; members[myId].lng=AMMAN[1]; members[myId].updated=Date.now();
+    refresh(); return;
+  }
+  // live: NEVER fake a location. Wait for real GPS and prompt to enable it.
+  members[myId].noloc = true; members[myId].lat = undefined; members[myId].lng = undefined;
+  refresh(); toast(t('loc_off'));
+}
+window.recenter = ()=>{ const m=members[myId]; if(m && typeof m.lat==='number' && map){ map.setView([m.lat,m.lng],16); } else { window._centered=false; startTracking(); } };
+window.toggleShare = ()=>{
+  sharing=!sharing;
+  const btn=document.getElementById('share-toggle').querySelector('span');
+  btn.setAttribute('data-i', sharing?'sharing_on':'sharing_off');
+  btn.textContent = t(sharing?'sharing_on':'sharing_off');
+  toast(t(sharing?'share_on_t':'share_off_t'));
+  if(sharing && members[myId]) writeMyLocation(members[myId].lat,members[myId].lng,members[myId].status);
+};
+window.triggerSOS = ()=>{
+  if(members[myId]){ members[myId].status='sos'; writeMyLocation(members[myId].lat,members[myId].lng,'sos'); refresh(); }
+  toast(t('sos_sent'));
+  setTimeout(()=>{ if(members[myId]){ members[myId].status='safe'; writeMyLocation(members[myId].lat,members[myId].lng,'safe'); refresh(); } }, 8000);
+};
+
+/* ---------- Invite ---------- */
+window.openInvite = ()=>{
+  const url = location.origin + location.pathname + '#join=' + circleId;
+  document.getElementById('inv-link').textContent = url;
+  document.getElementById('m-invite').classList.add('show');
+};
+window.openPremium = ()=>document.getElementById('m-premium').classList.add('show');
+window.subscribePlus = ()=>{ closeModal('m-premium'); toast(t('sub_soon')); };
+function isPlus(){ return localStorage.getItem('trust_plus')==='1'; }
+function applyPremiumUI(){
+  const bar = document.querySelector('.upsell');
+  if(bar && isPlus()){
+    bar.style.background='linear-gradient(135deg,#0B7A4B,#16A34A)';
+    bar.onclick=null;
+    bar.innerHTML = '<span data-i="plus_active">'+t('plus_active')+'</span>';
+  }
+}
+window.redeemCode = ()=>{
+  const el = document.getElementById('redeem-input');
+  const val = (el.value||'').trim().toUpperCase();
+  const ok = ACCESS_CODES.some(c => c.toUpperCase() === val);
+  if(ok){
+    localStorage.setItem('trust_plus','1');
+    if(!demoMode && fb && members[myId]){ try{ fb.fsMod.setDoc(fb.fsMod.doc(fb.db,'circles',circleId,'members',myId),{plus:true},{merge:true}); }catch(e){} }
+    closeModal('m-premium'); toast(t('redeem_ok')); applyPremiumUI();
+  } else { toast(t('redeem_bad')); }
+};
+// نسخ موثوق: يجرّب واجهة الحافظة ثم طريقة احتياطية تعمل في المتصفّحات التي تمنع النسخ التلقائي
+async function copyText(txt){
+  try{ if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(txt); return true; } }catch(e){}
+  try{
+    const ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly','');
+    ta.style.position='fixed'; ta.style.top='-1000px'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+    const ok=document.execCommand('copy'); document.body.removeChild(ta); return ok;
+  }catch(e){ return false; }
+}
+window.copyCliq = async ()=>{ const ok=await copyText('ABAJJA79'); toast(ok? t('cliq_copied') : t('copy_manual')); };
+window.copyLink = async ()=>{
+  const url = document.getElementById('inv-link').textContent;
+  const ok = await copyText(url);
+  toast(ok ? t('copied') : t('copy_manual'));
+};
+// شارك التطبيق: الرابط الأساسي (بدون join) — من يفتحه يصبح مالك دائرته الخاصة بكامل المزايا
+function baseLink(){ return location.origin + location.pathname; }
+window.shareApp = async ()=>{
+  const url = baseLink();
+  const text = lang? 'Try Trust Tracking — peace of mind for your family:' : 'جرّب تطبيق Trust Tracking — طمأنينة لعائلتك بخصوصية كاملة:';
+  if(navigator.share){ try{ await navigator.share({title:'Trust Tracking', text, url}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  const ok = await copyText(url);
+  toast(ok ? t('app_link_copied') : t('copy_manual'));
+};
+// كشف المتصفّحات الداخلية (واتساب/إنستغرام…) حيث يُحجب الموقع غالباً
+function isInApp(){ const ua=navigator.userAgent||''; return /FBAN|FBAV|Instagram|Line|Twitter|Snapchat|Messenger|MicroMessenger|TikTok|WhatsApp/i.test(ua); }
+window.copyAppLink = async ()=>{
+  const url = baseLink();
+  const ok = await copyText(url);
+  try{ window.open(url,'_blank'); }catch(e){}
+  toast(ok ? t('app_link_copied') : t('copy_manual'));
+};
+
+/* ---------- Start ---------- */
+window.startApp = async ()=>{
+  const v = document.getElementById('name-input').value.trim();
+  myName = v || (lang?'Me':'أنا');
+  localStorage.setItem('trust_name', myName);
+  circleId = getCircleId();
+  document.getElementById('s-welcome').classList.remove('active');
+  document.getElementById('s-map').classList.add('active');
+
+  if(!demoMode){ const ok = await initFirebase(); if(!ok) demoMode=true; }
+  const badge = document.getElementById('mode-badge');
+  if(demoMode){ badge.className='badge demo'; badge.setAttribute('data-i','mode_demo'); badge.textContent=t('mode_demo'); myId='me'; }
+  else { badge.className='badge'; badge.setAttribute('data-i','mode_live'); badge.textContent=t('mode_live'); }
+
+  initMap(AMMAN);
+  if(demoMode){ members[myId]={name:myName,you:true,status:'safe',lat:AMMAN[0],lng:AMMAN[1]}; seedDemo(); }
+  applyPremiumUI();
+  // شارة الاشتراك (Trust+ مفعّل/غير مفعّل) تظهر للمالك فقط، وتُخفى عن الأفراد المدعوين
+  if(!isOwner()){
+    const u=document.querySelector('.upsell'); if(u) u.style.display='none';
+    const ib=document.getElementById('invite-btn'); if(ib) ib.style.display='none';
+  }
+  updateGroupBtn();
+  setTimeout(()=>{ map.invalidateSize(); startTracking(); refresh(); }, 200);
+};
+
+/* prefill saved name */
+const savedName = localStorage.getItem('trust_name');
+if(savedName){ const ni=document.getElementById('name-input'); if(ni) ni.value=savedName; }
+/* نبّه مستخدمي المتصفّحات الداخلية لفتح الرابط في متصفّح حقيقي */
+if(isInApp()){ const b=document.getElementById('inapp-banner'); if(b) b.style.display='flex'; }
+/* دخول تلقائي للمستخدم العائد: لا يُعيد طلب الاسم/الموافقة في كل مرة */
+if(savedName){ setTimeout(()=>{ try{ if(document.getElementById('s-welcome').classList.contains('active')) startApp(); }catch(e){} }, 60); }
+
+/* ---------- PWA: Service Worker + زر التحديث داخل التطبيق ---------- */
+(function(){ const avEl=document.getElementById('app-ver'); if(avEl) avEl.textContent='v'+APP_VERSION; })();
+let swReg=null, swWaiting=null;
+function showUpdateBanner(){ const b=document.getElementById('update-banner'); if(b) b.style.display='flex'; }
+window.doUpdate = async ()=>{
+  try{ if(swReg) await swReg.update(); }catch(e){}
+  if(swWaiting){ swWaiting.postMessage('skipWaiting'); }
+  else { location.reload(); }
+};
+window.checkUpdate = async ()=>{
+  toast(t('checking_update'));
+  try{ if(swReg) await swReg.update(); }catch(e){}
+  setTimeout(()=>{ if(swWaiting){ showUpdateBanner(); toast(t('update_avail')); } else { location.reload(); } }, 1000);
+};
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      swReg=reg;
+      if(reg.waiting && navigator.serviceWorker.controller){ swWaiting=reg.waiting; showUpdateBanner(); }
+      reg.addEventListener('updatefound', ()=>{
+        const nw=reg.installing; if(!nw) return;
+        nw.addEventListener('statechange', ()=>{
+          if(nw.state==='installed' && navigator.serviceWorker.controller){ swWaiting=nw; showUpdateBanner(); }
+        });
+      });
+    }).catch(()=>{});
+    let refreshing=false;
+    navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(refreshing) return; refreshing=true; location.reload(); });
+  });
+}
+</script>
+</body>
+</html>
