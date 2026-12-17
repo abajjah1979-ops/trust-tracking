@@ -377,7 +377,7 @@ const I18N = {
   update_now:["تحديث الآن","Update now"],
   checking_update:["جارٍ التحقق من التحديثات…","Checking for updates…"]
 };
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 const ACCESS_CODES = ["AB-TRUST-2026"];
 let lang = 0;
@@ -427,8 +427,12 @@ async function initFirebase(){
     const app = appMod.initializeApp(FIREBASE_CONFIG);
     const auth = authMod.getAuth(app);
     const db = fsMod.getFirestore(app);
-    const cred = await authMod.signInAnonymously(auth);
-    myId = cred.user.uid;
+    try{ await authMod.setPersistence(auth, authMod.browserLocalPersistence); }catch(e){}
+    // استعد جلسة المستخدم المحفوظة إن وُجدت (هوية ثابتة بين الدخول والخروج)، وإلا أنشئ جلسة جديدة
+    let user = auth.currentUser;
+    if(!user){ user = await new Promise(res=>{ const un=authMod.onAuthStateChanged(auth,(u)=>{ un(); res(u); }); }); }
+    if(!user){ const cred = await authMod.signInAnonymously(auth); user = cred.user; }
+    myId = user.uid;
     fb = {db, fsMod};
     // سجّل الحضور فوراً (الاسم) حتى يظهر الفرد للمالك حتى قبل تحديد موقعه
     try{ await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {name:myName, status:'safe', updated:Date.now()}, {merge:true}); }catch(e){}
@@ -799,9 +803,10 @@ if(savedName){ setTimeout(()=>{ try{ if(document.getElementById('s-welcome').cla
 
 /* ---------- PWA: Service Worker + زر التحديث داخل التطبيق ---------- */
 (function(){ const avEl=document.getElementById('app-ver'); if(avEl) avEl.textContent='v'+APP_VERSION; })();
-let swReg=null, swWaiting=null;
+let swReg=null, swWaiting=null, _updating=false;
 function showUpdateBanner(){ const b=document.getElementById('update-banner'); if(b) b.style.display='flex'; }
 window.doUpdate = async ()=>{
+  _updating=true;
   try{ if(swReg) await swReg.update(); }catch(e){}
   if(swWaiting){ swWaiting.postMessage('skipWaiting'); }
   else { location.reload(); }
@@ -824,7 +829,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(()=>{});
     let refreshing=false;
-    navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(refreshing) return; refreshing=true; location.reload(); });
+    navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(!_updating || refreshing) return; refreshing=true; location.reload(); });
   });
 }
 </script>
