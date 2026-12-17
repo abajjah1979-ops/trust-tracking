@@ -284,6 +284,17 @@
     </div>
   </div>
 
+  <!-- UPDATE MODAL -->
+  <div class="modal" id="m-update">
+    <div class="box">
+      <div style="font-size:38px;line-height:1">🎉</div>
+      <h3 id="upd-title" style="margin-top:6px">تحديث جديد متوفّر</h3>
+      <p id="upd-note" style="text-align:start;white-space:pre-line"></p>
+      <button class="btn primary" id="upd-primary" onclick="updPrimary()" style="margin-bottom:8px"><span>تحديث الآن</span></button>
+      <button class="btn ghost" onclick="closeModal('m-update')"><span id="upd-secondary">لاحقاً</span></button>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 </div>
 
@@ -403,9 +414,19 @@ const I18N = {
   auth_many:["محاولات كثيرة — انتظر قليلاً ثم أعد المحاولة","Too many attempts — wait and retry"],
   auth_offline:["تعذّر الاتصال — تحقّق من الإنترنت","Connection failed — check your internet"],
   auth_fail:["تعذّر تسجيل الدخول — حاول مجدداً","Login failed — try again"],
-  logout_q:["تسجيل الخروج من حسابك؟","Log out of your account?"]
+  logout_q:["تسجيل الخروج من حسابك؟","Log out of your account?"],
+  upd_title:["تحديث جديد متوفّر 🎉","New update available 🎉"],
+  upd_avail_desc:["يوجد إصدار جديد من التطبيق بمزايا وإصلاحات جديدة. اضغط «تحديث الآن» للحصول عليها فوراً — دون حذف أو إعادة تثبيت.","A new version with new features and fixes is available. Tap “Update now” to get it instantly — no reinstall needed."],
+  upd_later:["لاحقاً","Later"],
+  upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
+  upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
+// ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
+const UPDATE_NOTE = {
+  0: "• تسجيل دخول دائم بحساب (اسم مستخدم + كلمة سر)\n• سجل حركة الفرد (المسار السابق)\n• رسالة تنبيه تلقائية بالتحديثات الجديدة",
+  1: "• Permanent account login (username + password)\n• Member movement history\n• Automatic update notifications"
+};
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 const ACCESS_CODES = ["AB-TRUST-2026"];
 let lang = 0;
@@ -868,10 +889,25 @@ if(isInApp()){ const b=document.getElementById('inapp-banner'); if(b) b.style.di
 
 /* ---------- PWA: Service Worker + زر التحديث داخل التطبيق ---------- */
 (function(){ const avEl=document.getElementById('app-ver'); if(avEl) avEl.textContent='v'+APP_VERSION; })();
-let swReg=null, swWaiting=null, _updating=false;
-function showUpdateBanner(){ const b=document.getElementById('update-banner'); if(b) b.style.display='flex'; }
+let swReg=null, swWaiting=null, _updating=false, _updMode='available';
+// رسالة تحديث تلقائية تظهر للمستخدم من البرنامج نفسه
+function showUpdateModal(mode){
+  _updMode = mode||'available';
+  const title=document.getElementById('upd-title'), note=document.getElementById('upd-note');
+  const prim=document.getElementById('upd-primary').querySelector('span'), sec=document.getElementById('upd-secondary');
+  if(_updMode==='available'){
+    title.textContent=t('upd_title'); note.textContent=t('upd_avail_desc');
+    prim.textContent=t('update_now'); sec.textContent=t('upd_later');
+  } else {
+    title.textContent=t('upd_done_title'); note.textContent=(UPDATE_NOTE[lang]||UPDATE_NOTE[0]);
+    prim.textContent=t('upd_ok'); sec.textContent=t('close');
+  }
+  document.getElementById('m-update').classList.add('show');
+}
+function showUpdateBanner(){ showUpdateModal('available'); } // الرسالة الآن نافذة واضحة تلقائية
+window.updPrimary = ()=>{ if(_updMode==='available'){ doUpdate(); } else { closeModal('m-update'); } };
 window.doUpdate = async ()=>{
-  _updating=true;
+  _updating=true; closeModal('m-update');
   try{ if(swReg) await swReg.update(); }catch(e){}
   if(swWaiting){ swWaiting.postMessage('skipWaiting'); }
   else { location.reload(); }
@@ -879,17 +915,25 @@ window.doUpdate = async ()=>{
 window.checkUpdate = async ()=>{
   toast(t('checking_update'));
   try{ if(swReg) await swReg.update(); }catch(e){}
-  setTimeout(()=>{ if(swWaiting){ showUpdateBanner(); toast(t('update_avail')); } else { location.reload(); } }, 1000);
+  setTimeout(()=>{ if(swWaiting){ showUpdateModal('available'); } else { location.reload(); } }, 1000);
 };
+// رسالة «ما الجديد» تلقائياً بعد نزول إصدار جديد
+(function(){
+  try{
+    const seen=localStorage.getItem('trust_seen_ver');
+    if(seen && seen!==APP_VERSION){ setTimeout(()=>showUpdateModal('whatsnew'), 1200); }
+    localStorage.setItem('trust_seen_ver', APP_VERSION);
+  }catch(e){}
+})();
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
     navigator.serviceWorker.register('sw.js').then(reg=>{
       swReg=reg;
-      if(reg.waiting && navigator.serviceWorker.controller){ swWaiting=reg.waiting; showUpdateBanner(); }
+      if(reg.waiting && navigator.serviceWorker.controller){ swWaiting=reg.waiting; showUpdateModal('available'); }
       reg.addEventListener('updatefound', ()=>{
         const nw=reg.installing; if(!nw) return;
         nw.addEventListener('statechange', ()=>{
-          if(nw.state==='installed' && navigator.serviceWorker.controller){ swWaiting=nw; showUpdateBanner(); }
+          if(nw.state==='installed' && navigator.serviceWorker.controller){ swWaiting=nw; showUpdateModal('available'); }
         });
       });
     }).catch(()=>{});
