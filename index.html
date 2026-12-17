@@ -862,7 +862,8 @@ if(isInApp()){ const b=document.getElementById('inapp-banner'); if(b) b.style.di
 (function(){ const lu=localStorage.getItem('trust_user'); if(lu){ const ui=document.getElementById('user-input'); if(ui) ui.value=lu; } })();
 (async function boot(){
   const ok = await ensureFirebase();
-  if(ok){ authMod_.onAuthStateChanged(auth_, (user)=>{ if(user && !enteredApp) enterApp(user); }); }
+  // الدخول التلقائي للحسابات الحقيقية فقط؛ الجلسات المجهولة القديمة تذهب لشاشة الدخول
+  if(ok){ authMod_.onAuthStateChanged(auth_, (user)=>{ if(user && !user.isAnonymous && !enteredApp) enterApp(user); }); }
 })();
 
 /* ---------- PWA: Service Worker + زر التحديث داخل التطبيق ---------- */
