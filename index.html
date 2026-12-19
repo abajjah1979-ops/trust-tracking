@@ -421,11 +421,11 @@ const I18N = {
   upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
   upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 // ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
 const UPDATE_NOTE = {
-  0: "• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
-  1: "• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
+  0: "• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
+  1: "• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
 };
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 const ACCESS_CODES = ["AB-TRUST-2026"];
@@ -516,8 +516,9 @@ function setupCircle(){
 async function writeMyLocation(lat,lng,status){
   if(demoMode||!fb||banned) return;
   const {db,fsMod}=fb;
-  await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId),
-    {name:myName, lat, lng, status:status||'safe', updated:Date.now()}, {merge:true});
+  const data={name:myName, status:status||'safe', updated:Date.now()};
+  if(typeof lat==='number' && typeof lng==='number'){ data.lat=lat; data.lng=lng; }
+  try{ await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), data, {merge:true}); }catch(e){ console.warn('write loc', e); }
 }
 
 /* ---------- Demo data ---------- */
@@ -716,40 +717,60 @@ function onPos(pos){
   refresh();
 }
 function onGeoErr(err){
-  console.warn('geo error', err && err.code, err && err.message);
-  if(err && err.code===1) toast(t('loc_denied'));
-  else if(err && err.code===3) toast(t('loc_timeout'));
-  else toast(t('loc_off'));
-  fallbackPos();
+  const code = err && err.code;
+  console.warn('geo error', code, err && err.message);
+  const hasFix = members[myId] && typeof members[myId].lat==='number';
+  if(code===1){ // رفض الإذن: أوقف المحاولات وأبلغ المستخدم
+    if(watchId!==null){ try{ navigator.geolocation.clearWatch(watchId); }catch(e){} watchId=null; }
+    toast(t('loc_denied')); if(!hasFix) fallbackPos(true); return;
+  }
+  // مهلة/تعذّر الإشارة: لا نمسح موقعاً صالحاً سبق التقاطه (كان هذا يُخفي موقع الأجهزة الثابتة كل 30 ثانية)
+  if(hasFix) return;
+  // جهاز بلا GPS أو داخل مبنى: أعد المحاولة بدقة عادية بدل الدقة العالية
+  if(_highAcc){ _highAcc=false; startWatch(); }
+  if(!_geoWarned){ _geoWarned=true; toast(t(code===3?'loc_timeout':'loc_off')); }
+  fallbackPos(true);
 }
-let _primedPos=null;
-// يُستدعى أثناء ضغطة المستخدم (دخول/تسجيل) ليظهر طلب الإذن فوراً على iOS 17+ (آيفون 15)
+let _primedPos=null, _highAcc=true, _geoWarned=false;
+// يُستدعى أثناء ضغطة المستخدم (دخول/تسجيل) ليظهر طلب الإذن فوراً على iOS 17+
 function primeLocation(){
   if(!navigator.geolocation) return;
   try{
     navigator.geolocation.getCurrentPosition(
       (pos)=>{ _primedPos=pos; if(myId && fb) onPos(pos); },
       (err)=>{ if(myId) onGeoErr(err); },
-      {enableHighAccuracy:false, maximumAge:60000, timeout:30000}
+      {enableHighAccuracy:false, maximumAge:300000, timeout:20000}
     );
   }catch(e){}
 }
-function startTracking(){
-  if(!navigator.geolocation){ fallbackPos(); return; }
-  if(_primedPos){ onPos(_primedPos); }                    // استخدم الموقع المُلتقط أثناء الضغط
-  try{ navigator.geolocation.getCurrentPosition(onPos, ()=>{}, {enableHighAccuracy:false, maximumAge:60000, timeout:30000}); }catch(e){}
+function startWatch(){
   if(watchId!==null){ try{ navigator.geolocation.clearWatch(watchId); }catch(e){} }
-  watchId = navigator.geolocation.watchPosition(onPos, onGeoErr, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
+  // بلا timeout: المراقبة تنتظر الإشارة ولا تُطلق أخطاء دورية عندما يكون الجهاز ثابتاً
+  watchId = navigator.geolocation.watchPosition(onPos, onGeoErr, {enableHighAccuracy:_highAcc, maximumAge:30000});
 }
-function fallbackPos(){
+function startTracking(){
+  if(!navigator.geolocation || !window.isSecureContext){ fallbackPos(); return; }
+  _geoWarned=false;
+  if(_primedPos){ onPos(_primedPos); }
+  // قراءة سريعة بدقة عادية (شبكة/واي فاي) حتى يظهر الموقع فوراً على الأجهزة الجديدة
+  try{ navigator.geolocation.getCurrentPosition(onPos, onGeoErr, {enableHighAccuracy:false, maximumAge:300000, timeout:20000}); }catch(e){}
+  startWatch();
+  // إن كان الإذن مرفوضاً مسبقاً، أبلغ المستخدم مباشرة
+  try{ navigator.permissions && navigator.permissions.query({name:'geolocation'}).then(st=>{
+    if(st.state==='denied') toast(t('loc_denied'));
+    st.onchange=()=>{ if(st.state==='granted') startTracking(); };
+  }).catch(()=>{}); }catch(e){}
+}
+function fallbackPos(quiet){
   if(!members[myId]) members[myId]={name:myName,you:true,status:'safe'};
   if(demoMode){ // demo only: place at Amman so the preview has something to show
     members[myId].lat=AMMAN[0]; members[myId].lng=AMMAN[1]; members[myId].updated=Date.now();
     refresh(); return;
   }
   // live: NEVER fake a location. Wait for real GPS and prompt to enable it.
-  members[myId].noloc = true; members[myId].lat = undefined; members[myId].lng = undefined;
-  refresh(); toast(t('loc_off'));
+  if(typeof members[myId].lat==='number') return; // لا تمسح موقعاً صالحاً
+  members[myId].noloc = true;
+  refresh(); if(!quiet) toast(t('loc_off'));
 }
 window.recenter = ()=>{ const m=members[myId]; if(m && typeof m.lat==='number' && map){ map.setView([m.lat,m.lng],16); } else { window._centered=false; startTracking(); } };
 window.toggleShare = ()=>{
