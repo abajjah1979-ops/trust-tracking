@@ -421,11 +421,11 @@ const I18N = {
   upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
   upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.0';
 // ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
 const UPDATE_NOTE = {
-  0: "• تسجيل دخول دائم بحساب (اسم مستخدم + كلمة سر)\n• سجل حركة الفرد (المسار السابق)\n• رسالة تنبيه تلقائية بالتحديثات الجديدة",
-  1: "• Permanent account login (username + password)\n• Member movement history\n• Automatic update notifications"
+  0: "• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
+  1: "• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
 };
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 const ACCESS_CODES = ["AB-TRUST-2026"];
@@ -722,11 +722,22 @@ function onGeoErr(err){
   else toast(t('loc_off'));
   fallbackPos();
 }
+let _primedPos=null;
+// يُستدعى أثناء ضغطة المستخدم (دخول/تسجيل) ليظهر طلب الإذن فوراً على iOS 17+ (آيفون 15)
+function primeLocation(){
+  if(!navigator.geolocation) return;
+  try{
+    navigator.geolocation.getCurrentPosition(
+      (pos)=>{ _primedPos=pos; if(myId && fb) onPos(pos); },
+      (err)=>{ if(myId) onGeoErr(err); },
+      {enableHighAccuracy:false, maximumAge:60000, timeout:30000}
+    );
+  }catch(e){}
+}
 function startTracking(){
   if(!navigator.geolocation){ fallbackPos(); return; }
-  // محاولة أولى سريعة بدقة منخفضة (تعمل داخل المباني عبر الواي فاي/الشبكة)
+  if(_primedPos){ onPos(_primedPos); }                    // استخدم الموقع المُلتقط أثناء الضغط
   try{ navigator.geolocation.getCurrentPosition(onPos, ()=>{}, {enableHighAccuracy:false, maximumAge:60000, timeout:30000}); }catch(e){}
-  // متابعة مستمرة بدقة عالية ومهلة أطول
   if(watchId!==null){ try{ navigator.geolocation.clearWatch(watchId); }catch(e){} }
   watchId = navigator.geolocation.watchPosition(onPos, onGeoErr, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
 }
@@ -834,6 +845,7 @@ window.doSignup = async ()=>{
   authErr(''); const u=uval('user-input').toLowerCase(), p=uval('pass-input');
   if(!/^[a-z0-9._-]{3,}$/.test(u)){ authErr(t('auth_baduser')); return; }
   if(p.length<6){ authErr(t('auth_weak')); return; }
+  primeLocation(); // داخل ضغطة المستخدم — يُظهر طلب الموقع فوراً (مهم لـ iOS 17+)
   if(!await ensureFirebase()){ authErr(t('auth_offline')); return; }
   try{
     const cred = await authMod_.createUserWithEmailAndPassword(auth_, u+USER_DOMAIN, p);
@@ -845,6 +857,7 @@ window.doSignup = async ()=>{
 window.doLogin = async ()=>{
   authErr(''); const u=uval('user-input').toLowerCase(), p=uval('pass-input');
   if(!u||!p){ authErr(t('auth_fill')); return; }
+  primeLocation(); // داخل ضغطة المستخدم — يُظهر طلب الموقع فوراً (مهم لـ iOS 17+)
   if(!await ensureFirebase()){ authErr(t('auth_offline')); return; }
   try{
     const cred = await authMod_.signInWithEmailAndPassword(auth_, u+USER_DOMAIN, p);
