@@ -459,11 +459,11 @@ const I18N = {
   upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
   upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.7';
 // ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
 const UPDATE_NOTE = {
-  0: "• شاشة المالك لإنشاء أكواد Trust+\n• نقل التطبيق إلى خادم جديد — يرجى إنشاء حساب جديد\n• حماية أكواد تفعيل Trust+\n• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
-  1: "• Owner screen to create Trust+ codes\n• Moved to a new server — please create a new account\n• Secured Trust+ activation codes\n• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
+  0: "• إصلاح انضمام الأفراد عبر رابط الدعوة\n• شاشة المالك لإنشاء أكواد Trust+\n• نقل التطبيق إلى خادم جديد — يرجى إنشاء حساب جديد\n• حماية أكواد تفعيل Trust+\n• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
+  1: "• Fixed joining via invite link\n• Owner screen to create Trust+ codes\n• Moved to a new server — please create a new account\n• Secured Trust+ activation codes\n• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
 };
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 let lang = 0;
@@ -490,13 +490,18 @@ let myHistory=[], trailLayer=null, trailFor=null, trailRange='week';
 const AMMAN = [31.9539, 35.9106];
 
 /* ---------- circle id from URL or new ---------- */
+// احفظ رابط الدعوة فور فتح الصفحة، حتى لا يضيع إذا فُتح التطبيق لاحقاً بدون الرابط (تثبيت/نسخ الرابط/تسجيل جديد)
+(function(){ try{ const j=new URLSearchParams(location.hash.slice(1)).get('join'); if(j) localStorage.setItem('trust_pending_join', j); }catch(e){} })();
+window.addEventListener('hashchange', ()=>{ const j=new URLSearchParams(location.hash.slice(1)).get('join'); if(j){ localStorage.setItem('trust_pending_join', j); if(enteredApp) location.reload(); } });
 function getCircleId(uid){
+  const own = 'own'+String(uid||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,18);
   const h = new URLSearchParams(location.hash.slice(1));
-  if(h.get('join')){ const j=h.get('join'); localStorage.setItem('trust_circle',j); localStorage.setItem('trust_guest_'+j,'1'); return j; }
+  const j = h.get('join') || localStorage.getItem('trust_pending_join');
+  localStorage.removeItem('trust_pending_join');
+  if(j && j!==own){ localStorage.setItem('trust_circle',j); localStorage.setItem('trust_guest_'+j,'1'); localStorage.removeItem('trust_owner_'+j); return j; }
   const saved = localStorage.getItem('trust_circle');
   if(saved && localStorage.getItem('trust_guest_'+saved)==='1') return saved; // ضيف على هذا الجهاز
   // المالك: دائرة ثابتة مشتقّة من هويته الدائمة → نفس الدائرة والعائلة على أي جهاز يسجّل منه
-  const own = 'own'+String(uid||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,18);
   localStorage.setItem('trust_circle', own);
   localStorage.setItem('trust_owner_'+own,'1');
   return own;
@@ -990,7 +995,7 @@ window.shareApp = async ()=>{
 // كشف المتصفّحات الداخلية (واتساب/إنستغرام…) حيث يُحجب الموقع غالباً
 function isInApp(){ const ua=navigator.userAgent||''; return /FBAN|FBAV|Instagram|Line|Twitter|Snapchat|Messenger|MicroMessenger|TikTok|WhatsApp/i.test(ua); }
 window.copyAppLink = async ()=>{
-  const url = baseLink();
+  const url = baseLink() + (location.hash||''); // احتفظ برابط الدعوة عند الفتح في Safari/Chrome
   const ok = await copyText(url);
   try{ window.open(url,'_blank'); }catch(e){}
   toast(ok ? t('app_link_copied') : t('copy_manual'));
