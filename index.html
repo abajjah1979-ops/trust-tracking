@@ -179,6 +179,15 @@
 
   <!-- MAP -->
   <div class="screen" id="s-map">
+    <div id="plan-lock" style="display:none;position:absolute;inset:0;z-index:1500;background:rgba(14,23,38,.82);color:#fff;align-items:center;justify-content:center;padding:24px;text-align:center">
+      <div style="max-width:340px">
+        <div style="font-size:44px">🔒</div>
+        <h3 id="lock-title" style="margin:8px 0"></h3>
+        <p id="lock-desc" style="opacity:.9;line-height:1.7"></p>
+        <button class="btn primary" id="lock-sub" onclick="openPremium()" style="margin-top:10px"><span>الاشتراك وإدخال كود التفعيل</span></button>
+        <button class="btn ghost" onclick="doLogout()" style="margin-top:8px;background:transparent;color:#fff;border-color:rgba(255,255,255,.4)"><span>تسجيل الخروج</span></button>
+      </div>
+    </div>
     <div id="map"></div>
     <button id="loc-enable" onclick="enableLocation()" style="display:none;position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1100;background:#1452F3;color:#fff;border:0;border-radius:999px;padding:12px 20px;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(20,82,243,.35)">📍 اضغط هنا لتفعيل الموقع</button>
     <div id="trail-bar" style="display:none;position:absolute;top:10px;left:10px;right:10px;z-index:1200;background:var(--card);border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:8px 10px;align-items:center;gap:7px">
@@ -204,7 +213,7 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
         <span data-i="gshare_off">الرؤية بين الأفراد: مغلقة</span>
       </button>
-      <div class="upsell" onclick="openPremium()">✦ <span data-i="premium_cta">Trust+ : مزايا إضافية — 1 دينار/شهر</span></div>
+      <div class="upsell" onclick="openPremium()">✦ <span data-i="premium_cta">Trust+ : الاشتراك والباقات</span></div>
       <div id="members"></div>
       <button class="btn primary" id="admin-btn" style="display:none;margin-top:10px;font-size:13px" onclick="openAdmin()"><span>🔑 إنشاء كود Trust+ (للمالك)</span></button>
       <button class="btn ghost" style="margin-top:10px;font-size:13px" onclick="openContact()">
@@ -243,21 +252,28 @@
         <h3 data-i="prem_title">اشتراك Trust+</h3>
         <span class="badge" style="background:var(--brand-soft);color:var(--brand-dark)">1 JOD</span>
       </div>
-      <p data-i="prem_desc" style="text-align:start">النسخة المجانية تكفي للأساسيات. ترقية Trust+ تفتح كل المزايا بـدينار واحد شهرياً.</p>
+      <p id="plan-status" style="text-align:start;font-weight:800"></p>
       <div class="plan">
-        <div class="pt" data-i="plan_free">المجاني</div>
-        <ul><li data-i="f_free1">دائرة واحدة</li><li data-i="f_free2">خريطة حية ومكانان</li><li data-i="f_free3">زر طوارئ SOS أساسي</li></ul>
+        <div class="pt">تجربة مجانية — 3 أيام</div>
+        <ul><li>كل المزايا لك ولفرد واحد معك</li><li>بعد 3 أيام يتوقف التطبيق حتى تشترك</li></ul>
       </div>
       <div class="plan best">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div class="pt" data-i="plan_plus">Trust+</div>
-          <div class="pp" data-i="plan_price">1 دينار / شهر</div>
+          <div class="pt">Trust+</div>
+          <div class="pp">1 دينار / شهر</div>
         </div>
-        <ul><li data-i="f_p1">أماكن غير محدودة وتنبيهات متقدمة</li><li data-i="f_p2">سجل مواقع تاريخي</li><li data-i="f_p3">كشف حوادث ودعم طوارئ</li><li data-i="f_p4">دوائر متعددة</li></ul>
+        <ul><li>شخصان: أنت + فرد واحد</li><li>خريطة حية ومشاركة الموقع</li><li>زر الطوارئ SOS</li><li>مسار الحركة لآخر 7 أيام</li></ul>
+      </div>
+      <div class="plan best">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="pt">Trust+ غير محدود</div>
+          <div class="pp">2 دينار / شهر</div>
+        </div>
+        <ul><li>عدد أفراد غير محدود</li><li>كل مزايا Trust+</li><li>الرؤية بين أفراد العائلة</li></ul>
       </div>
       <div class="plan" style="border-color:var(--safe);background:var(--safe-soft)">
         <div class="pt" data-i="cliq_title">الدفع عبر كليك (CliQ)</div>
-        <p class="note" style="margin:6px 0" data-i="cliq_desc">حوّل 1 دينار شهرياً عبر تطبيق بنكك (CliQ) إلى الاسم المستعار:</p>
+        <p class="note" style="margin:6px 0" data-i="cliq_desc">حوّل قيمة الباقة (1 أو 2 دينار) عبر تطبيق بنكك (CliQ) إلى الاسم المستعار، وسيصلك كود التفعيل:</p>
         <div class="linkbox" style="border-color:var(--safe)"><code id="cliq-alias" style="color:#0B7A4B;font-size:15px;font-weight:900">ABAJJA79</code>
           <button class="iconbtn" style="width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:8px" onclick="copyCliq()"><svg viewBox="0 0 24 24" width="18" height="18" fill="#6B7686"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/></svg></button>
         </div>
@@ -305,10 +321,17 @@
     <div class="box" style="text-align:start">
       <h3 style="margin-top:0">🔑 إنشاء كود تفعيل Trust+</h3>
       <p class="note" style="margin:4px 0 10px">كل كود يُستخدم مرة واحدة فقط. أرسله لمن دفع.</p>
+      <div style="font-size:12px;font-weight:800;margin:4px 0">Trust+ — شخصان (1 دينار/شهر)</div>
       <div style="display:flex;gap:6px;margin-bottom:10px">
-        <button class="btn ghost" style="flex:1" onclick="adminCreate(30)"><span>شهر</span></button>
-        <button class="btn ghost" style="flex:1" onclick="adminCreate(90)"><span>3 أشهر</span></button>
-        <button class="btn ghost" style="flex:1" onclick="adminCreate(365)"><span>سنة</span></button>
+        <button class="btn ghost" style="flex:1" onclick="adminCreate(30,'plus')"><span>شهر</span></button>
+        <button class="btn ghost" style="flex:1" onclick="adminCreate(90,'plus')"><span>3 أشهر</span></button>
+        <button class="btn ghost" style="flex:1" onclick="adminCreate(365,'plus')"><span>سنة</span></button>
+      </div>
+      <div style="font-size:12px;font-weight:800;margin:4px 0">غير محدود (2 دينار/شهر)</div>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn ghost" style="flex:1" onclick="adminCreate(30,'unlimited')"><span>شهر</span></button>
+        <button class="btn ghost" style="flex:1" onclick="adminCreate(90,'unlimited')"><span>3 أشهر</span></button>
+        <button class="btn ghost" style="flex:1" onclick="adminCreate(365,'unlimited')"><span>سنة</span></button>
       </div>
       <div id="admin-new" style="display:none;margin-bottom:10px">
         <div class="linkbox" style="border-color:var(--safe)"><code id="admin-code" dir="ltr" style="color:#0B7A4B;font-size:17px;font-weight:900"></code></div>
@@ -375,7 +398,7 @@ const I18N = {
   share_off_t:["تم إيقاف مشاركة موقعك","Location sharing off"],
   updated_now:["تحديث الآن","updated now"],
   demo_note:["أفراد تجريبيون — للتجربة فقط","demo members — preview only"],
-  premium_cta:["Trust+ : مزايا إضافية — 1 دينار/شهر","Trust+ : more features — 1 JOD/month"],
+  premium_cta:["Trust+ : الاشتراك والباقات","Trust+ : plans & subscription"],
   prem_title:["اشتراك Trust+","Trust+ subscription"],
   prem_desc:["النسخة المجانية تكفي للأساسيات. ترقية Trust+ تفتح كل المزايا بـدينار واحد شهرياً.","The free version covers the basics. Trust+ unlocks everything for one dinar a month."],
   plan_free:["المجاني","Free"],
@@ -389,7 +412,7 @@ const I18N = {
   f_p3:["كشف حوادث ودعم طوارئ","Crash detection + emergency support"],
   f_p4:["دوائر متعددة","Multiple circles"],
   cliq_title:["الدفع عبر كليك (CliQ)","Pay via CliQ"],
-  cliq_desc:["حوّل 1 دينار شهرياً عبر تطبيق بنكك (CliQ) إلى الاسم المستعار:","Transfer 1 JOD monthly via your bank app (CliQ) to the alias:"],
+  cliq_desc:["حوّل قيمة الباقة (1 أو 2 دينار) عبر تطبيق بنكك (CliQ) إلى الاسم المستعار، وسيصلك كود التفعيل:","Transfer the plan price (1 or 2 JOD) via CliQ to the alias; you'll receive an activation code:"],
   cliq_copied:["تم نسخ اسم كليك ABAJJA79","CliQ alias ABAJJA79 copied"],
   prem_sub:["أرسلت التحويل — تفعيل Trust+","I sent the transfer — activate Trust+"],
   prem_note:["بعد التحويل عبر كليك يتم تفعيل اشتراكك. (لاحقاً سنربط بوابة دفع آلية للتفعيل الفوري).","After your CliQ transfer your subscription is activated. (An automatic gateway for instant activation comes later)."],
@@ -459,11 +482,11 @@ const I18N = {
   upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
   upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '2.7';
+const APP_VERSION = '2.8';
 // ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
 const UPDATE_NOTE = {
-  0: "• إصلاح انضمام الأفراد عبر رابط الدعوة\n• شاشة المالك لإنشاء أكواد Trust+\n• نقل التطبيق إلى خادم جديد — يرجى إنشاء حساب جديد\n• حماية أكواد تفعيل Trust+\n• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
-  1: "• Fixed joining via invite link\n• Owner screen to create Trust+ codes\n• Moved to a new server — please create a new account\n• Secured Trust+ activation codes\n• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
+  0: "• باقات جديدة: تجربة 3 أيام، Trust+ (شخصان) وغير محدود\n• إصلاح انضمام الأفراد عبر رابط الدعوة\n• شاشة المالك لإنشاء أكواد Trust+\n• نقل التطبيق إلى خادم جديد — يرجى إنشاء حساب جديد\n• حماية أكواد تفعيل Trust+\n• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
+  1: "• New plans: 3-day trial, Trust+ (2 people) and Unlimited\n• Fixed joining via invite link\n• Owner screen to create Trust+ codes\n• Moved to a new server — please create a new account\n• Secured Trust+ activation codes\n• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
 };
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 let lang = 0;
@@ -533,7 +556,7 @@ async function ensureFirebase(){
 function setupCircle(){
   const {db,fsMod}=fb;
   try{ fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {name:myName, status:'safe', updated:Date.now()}, {merge:true}); }catch(e){}
-  if(isOwner()){ try{ fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {owner:true}, {merge:true}); }catch(e){} }
+  if(isOwner()){ try{ fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), {owner:true, trialStart:myCreated}, {merge:true}); }catch(e){} }
   const col = fsMod.collection(db, 'circles', circleId, 'members');
   fsMod.onSnapshot(col, (snap)=>{
     const prevYou = members[myId];
@@ -541,7 +564,9 @@ function setupCircle(){
     snap.forEach(d=>{ raw[d.id]=d.data(); });
     let ownerDoc=null, ownerId=null;
     for(const id in raw){ if(raw[id].owner){ ownerDoc=raw[id]; ownerId=id; break; } }
-    circleOwner = ownerId;
+    if(ownerId!==circleOwner){ circleOwner = ownerId; loadOwnerPlan(); }
+    ownerTrialStart = (ownerDoc && ownerDoc.trialStart) || 0;
+    if(raw[myId] && !raw[myId].joined){ try{ fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId),{joined:Date.now()},{merge:true}); }catch(e){} }
     const bl = (ownerDoc && ownerDoc.banned) || [];
     const ov = (ownerDoc && ownerDoc.nameOverrides) || {};
     groupShare = !!(ownerDoc && ownerDoc.groupShare);
@@ -562,7 +587,7 @@ function setupCircle(){
   });
 }
 async function writeMyLocation(lat,lng,status){
-  if(demoMode||!fb||banned) return;
+  if(demoMode||!fb||banned||planLocked()) return;
   const {db,fsMod}=fb;
   const data={name:myName, status:status||'safe', updated:Date.now()};
   if(typeof lat==='number' && typeof lng==='number'){ data.lat=lat; data.lng=lng; }
@@ -597,8 +622,17 @@ function iconFor(m,id){
 /* من يظهر على شاشتي:
    - المالك يرى الجميع.
    - الضيف يرى نفسه فقط، ولا يرى المالك، ولا يرى بقية الأفراد إلا إذا فعّل المالك «الرؤية بين الأفراد». */
+function allowedIds(){
+  const lim = planLimit();
+  const ids = Object.keys(members).sort((a,b)=>{
+    if(a===circleOwner) return -1; if(b===circleOwner) return 1;
+    return ((members[a].joined||members[a].updated||0)-(members[b].joined||members[b].updated||0));
+  });
+  return new Set(lim===Infinity ? ids : ids.slice(0,lim));
+}
 function visibleIds(){
-  const ids = Object.keys(members);
+  const allowed = allowedIds();
+  const ids = Object.keys(members).filter(id=>allowed.has(id) || id===myId);
   if(isOwner()) return ids;
   return ids.filter(id=>{
     if(id===myId) return true;         // أرى نفسي دائماً
@@ -618,7 +652,7 @@ function refresh(){
     else { markers[id] = L.marker([m.lat,m.lng],{icon:iconFor(m,id)}).addTo(map); }
   }
   for(const id in markers){ if(!vis.has(id)){ map.removeLayer(markers[id]); delete markers[id]; } }
-  renderMembers();
+  renderMembers(); updatePlanUI();
 }
 function timeAgo(ts){ return t('updated_now'); }
 window.renderMembers = function(){
@@ -881,49 +915,110 @@ window.triggerSOS = ()=>{
 
 /* ---------- Invite ---------- */
 window.openInvite = ()=>{
+  const lim=planLimit();
+  if(lim!==Infinity && Object.keys(members).length>=lim){ toast('باقتك تسمح بـ '+lim+' أشخاص فقط — اشترك في الباقة غير المحدودة'); openPremium(); return; }
   const url = location.origin + location.pathname + '#join=' + circleId;
   document.getElementById('inv-link').textContent = url;
   document.getElementById('m-invite').classList.add('show');
 };
-window.openPremium = ()=>document.getElementById('m-premium').classList.add('show');
+window.openPremium = ()=>{ updatePlanUI(); document.getElementById('m-premium').classList.add('show'); };
 window.subscribePlus = ()=>{ closeModal('m-premium'); toast(t('sub_soon')); };
-/* Trust+: الحالة تُقرأ من Firebase (subs/{uid}) ولا يمكن للمستخدم كتابتها إلا بكود صالح غير مستخدم */
-let plusUntil=0;
-function isPlus(){ return plusUntil > Date.now(); }
+/* ---------- الباقات: تجربة 3 أيام، ثم Trust+ (شخصان) أو غير محدود ----------
+   الاشتراك يُقرأ من Firebase (subs/{uid}) ولا يُكتب إلا بكود صالح. الأفراد المنضمّون يتبعون باقة صاحب الدائرة. */
+const TRIAL_DAYS=3, DAY=86400000;
+let myCreated=0, mySub=null, ownerSub=null, ownerIsAdmin=false, ownerTrialStart=0, planReady=false;
+function subActive(x){ return !!(x && x.until>Date.now()); }
+async function readSub(uid){
+  try{ const d=await fb.fsMod.getDoc(fb.fsMod.doc(fb.db,'subs',uid)); if(!d.exists()) return null;
+    const v=d.data(); const st=v.start&&v.start.toMillis?v.start.toMillis():0; return {until: st+(v.days||0)*DAY, tier: v.tier||'plus'}; }
+  catch(e){ console.warn('sub read', e); return null; }
+}
+async function readAdmin(uid){ try{ return (await fb.fsMod.getDoc(fb.fsMod.doc(fb.db,'admins',uid))).exists(); }catch(e){ return false; } }
+function plan(){
+  if(demoMode) return 'unlimited';
+  if(isOwner()){
+    if(isAdmin) return 'admin';
+    if(subActive(mySub)) return mySub.tier;
+    if(myCreated && Date.now() < myCreated + TRIAL_DAYS*DAY) return 'trial';
+    return planReady ? 'expired' : 'loading';
+  }
+  if(!circleOwner) return 'loading';
+  if(ownerIsAdmin) return 'admin';
+  if(subActive(ownerSub)) return ownerSub.tier;
+  if(ownerTrialStart && Date.now() < ownerTrialStart + TRIAL_DAYS*DAY) return 'trial';
+  return planReady ? 'expired' : 'loading';
+}
+function planLimit(){ const p=plan(); return (p==='unlimited'||p==='admin'||p==='loading') ? Infinity : 2; }
+function isPlus(){ const p=plan(); return p==='plus'||p==='unlimited'||p==='admin'; }
+function planLocked(){ return plan()==='expired'; }
 async function loadPlus(){
   if(demoMode||!fb||!myId) return;
-  try{
-    const d = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db,'subs',myId));
-    if(d.exists()){ const v=d.data(); const st=v.start&&v.start.toMillis?v.start.toMillis():0; plusUntil = st + (v.days||0)*86400000; }
-  }catch(e){ console.warn('plus load', e); }
-  applyPremiumUI();
+  mySub = await readSub(myId);
+  if(isOwner()) planReady = true;
+  updatePlanUI();
 }
-function applyPremiumUI(){
-  const bar = document.querySelector('.upsell');
-  if(bar && isPlus()){
-    bar.style.background='linear-gradient(135deg,#0B7A4B,#16A34A)';
-    bar.onclick=null;
-    bar.innerHTML = '<span data-i="plus_active">'+t('plus_active')+'</span>';
+async function loadOwnerPlan(){
+  if(demoMode||!fb||!circleOwner||isOwner()) return;
+  ownerSub = await readSub(circleOwner);
+  ownerIsAdmin = await readAdmin(circleOwner);
+  planReady = true;
+  updatePlanUI(); refresh();
+}
+function fmtDate(ms){ try{ return new Date(ms).toLocaleDateString(lang?'en-GB':'ar-JO'); }catch(e){ return ''; } }
+function planText(){
+  const p=plan(), owner=isOwner();
+  const sub = owner ? mySub : ownerSub;
+  const trialEnd = (owner ? myCreated : ownerTrialStart) + TRIAL_DAYS*DAY;
+  if(p==='admin') return '✦ حساب المالك — غير محدود';
+  if(p==='unlimited') return '✦ Trust+ غير محدود — حتى '+fmtDate(sub.until);
+  if(p==='plus') return '✦ Trust+ (شخصان) — حتى '+fmtDate(sub.until);
+  if(p==='trial'){ const d=Math.max(1,Math.ceil((trialEnd-Date.now())/DAY)); return '⏳ تجربة مجانية — متبقٍ '+d+(d===1?' يوم':' أيام'); }
+  if(p==='expired') return owner ? '🔒 انتهت التجربة — اشترك للمتابعة' : '🔒 انتهى اشتراك صاحب الدائرة';
+  return '';
+}
+function updatePlanUI(){
+  const p=plan();
+  const bar=document.querySelector('.upsell');
+  if(bar){
+    const txt=planText();
+    if(txt) bar.innerHTML='<span>'+escapeHtml(txt)+'</span>';
+    bar.style.background = (p==='plus'||p==='unlimited'||p==='admin') ? 'linear-gradient(135deg,#0B7A4B,#16A34A)' : (p==='expired' ? 'linear-gradient(135deg,#B91C1C,#E11D48)' : '');
+    bar.onclick = (isOwner() ? ()=>openPremium() : null);
   }
+  const ps=document.getElementById('plan-status'); if(ps) ps.textContent=planText();
+  // القفل
+  const lock=document.getElementById('plan-lock'); if(!lock) return;
+  const owner=isOwner();
+  const full = !owner && members[myId] && !allowedIds().has(myId) && p!=='loading';
+  if(p==='expired' || full){
+    document.getElementById('lock-title').textContent = full ? 'الدائرة ممتلئة' : (owner ? 'انتهت فترة التجربة المجانية' : 'انتهى اشتراك صاحب الدائرة');
+    document.getElementById('lock-desc').textContent = full ? 'باقة صاحب الدائرة تسمح بشخصين فقط. اطلب منه الترقية إلى الباقة غير المحدودة (2 دينار/شهر).'
+      : (owner ? 'اشترك في Trust+ بدينار واحد شهرياً (شخصان) أو بدينارين (عدد غير محدود)، ثم أدخل كود التفعيل.' : 'اطلب من صاحب الدائرة تجديد اشتراكه حتى يعود التتبع.');
+    document.getElementById('lock-sub').style.display = owner ? 'flex' : 'none';
+    lock.style.display='flex';
+  } else lock.style.display='none';
 }
+function applyPremiumUI(){ updatePlanUI(); }
 /* ---------- المالك: إنشاء أكواد التفعيل (محمي بقواعد Firestore: admins/{uid}) ---------- */
-let isAdmin=false, _lastCode='', _lastDays=30;
+let isAdmin=false, _lastCode='', _lastDays=30, _lastTier='plus';
 async function checkAdmin(){
   if(demoMode||!fb||!myId) return;
   try{ const d=await fb.fsMod.getDoc(fb.fsMod.doc(fb.db,'admins',myId)); isAdmin=d.exists(); }catch(e){ isAdmin=false; }
   const b=document.getElementById('admin-btn'); if(b) b.style.display=isAdmin?'flex':'none';
+  updatePlanUI(); refresh();
 }
 function newCode(){
   const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r=new Uint32Array(8); crypto.getRandomValues(r);
   let c=''; for(let i=0;i<8;i++){ c+=a[r[i]%a.length]; if(i===3) c+='-'; } return 'TR-'+c;
 }
 window.openAdmin = ()=>{ if(!isAdmin) return; document.getElementById('admin-new').style.display='none'; document.getElementById('m-admin').classList.add('show'); adminLoad(); };
-window.adminCreate = async (days)=>{
+window.adminCreate = async (days, tier)=>{
   if(!isAdmin) return;
+  tier = tier==='unlimited' ? 'unlimited' : 'plus';
   const {db,fsMod}=fb; const code=newCode();
   try{
-    await fsMod.setDoc(fsMod.doc(db,'codes',code), {used:false, days, createdBy:myId, createdAt:fsMod.serverTimestamp()});
-    _lastCode=code; _lastDays=days;
+    await fsMod.setDoc(fsMod.doc(db,'codes',code), {used:false, days, tier, createdBy:myId, createdAt:fsMod.serverTimestamp()});
+    _lastCode=code; _lastDays=days; _lastTier=tier;
     document.getElementById('admin-code').textContent=code;
     document.getElementById('admin-new').style.display='block';
     adminLoad();
@@ -931,7 +1026,7 @@ window.adminCreate = async (days)=>{
 };
 window.adminCopy = async ()=>{ const ok=await copyText(_lastCode); toast(ok?'تم نسخ الكود':t('copy_manual')); };
 window.adminShare = async ()=>{
-  const txt='كود تفعيل Trust+ ('+_lastDays+' يوماً): '+_lastCode+'\nافتح التطبيق ← Trust+ ← «لديك رمز تفعيل؟» وأدخل الكود.\n'+baseLink();
+  const txt='كود تفعيل '+(_lastTier==='unlimited'?'Trust+ غير محدود':'Trust+ (شخصان)')+' لمدة '+_lastDays+' يوماً: '+_lastCode+'\nافتح التطبيق ← Trust+ ← «لديك رمز تفعيل؟» وأدخل الكود.\n'+baseLink();
   if(navigator.share){ try{ await navigator.share({text:txt}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
   const ok=await copyText(txt); toast(ok?'تم نسخ الرسالة':t('copy_manual'));
 };
@@ -941,11 +1036,11 @@ async function adminLoad(){
     const {db,fsMod}=fb;
     const q=fsMod.query(fsMod.collection(db,'codes'), fsMod.where('createdBy','==',myId));
     const snap=await fsMod.getDocs(q); const rows=[];
-    snap.forEach(d=>{ const v=d.data(); rows.push({id:d.id, used:!!v.used, days:v.days, t:(v.createdAt&&v.createdAt.toMillis)?v.createdAt.toMillis():0}); });
+    snap.forEach(d=>{ const v=d.data(); rows.push({id:d.id, used:!!v.used, days:v.days, tier:v.tier||'plus', t:(v.createdAt&&v.createdAt.toMillis)?v.createdAt.toMillis():0}); });
     rows.sort((a,b)=>b.t-a.t);
     box.textContent='';
     if(!rows.length){ box.textContent='—'; return; }
-    rows.slice(0,30).forEach(r=>{ const div=document.createElement('div'); div.textContent=(r.used?'✓ مستخدم  ':'● متاح  ')+r.id+'  ('+r.days+'d)'; div.style.color=r.used?'#888':'#0B7A4B'; box.appendChild(div); });
+    rows.slice(0,30).forEach(r=>{ const div=document.createElement('div'); div.textContent=(r.used?'✓ مستخدم  ':'● متاح  ')+r.id+'  ('+r.days+'d · '+(r.tier==='unlimited'?'∞':'2')+')'; div.style.color=r.used?'#888':'#0B7A4B'; box.appendChild(div); });
   }catch(e){ console.warn('list codes', e); box.textContent='تعذّر تحميل القائمة'; }
 }
 
@@ -959,9 +1054,9 @@ window.redeemCode = async ()=>{
     await fsMod.runTransaction(db, async (tx)=>{
       const c = await tx.get(codeRef);
       if(!c.exists() || c.data().used) throw new Error('bad');
-      const days = c.data().days||30;
+      const days = c.data().days||30, tier = c.data().tier||'plus';
       tx.update(codeRef, {used:true, usedBy:myId, usedAt:fsMod.serverTimestamp()});
-      tx.set(fsMod.doc(db,'subs',myId), {code:val, days, start:fsMod.serverTimestamp()});
+      tx.set(fsMod.doc(db,'subs',myId), {code:val, days, tier, start:fsMod.serverTimestamp()});
     });
     el.value='';
     closeModal('m-premium'); toast(t('redeem_ok')); await loadPlus();
@@ -1047,6 +1142,7 @@ window.doLogout = async ()=>{
 async function enterApp(user){
   if(enteredApp) return; enteredApp=true;
   myId = user.uid;
+  myCreated = Date.parse((user.metadata && user.metadata.creationTime) || '') || Date.now();
   myName = user.displayName || (user.email ? user.email.split('@')[0] : (lang?'Me':'أنا'));
   localStorage.setItem('trust_name', myName);
   circleId = getCircleId(myId);
