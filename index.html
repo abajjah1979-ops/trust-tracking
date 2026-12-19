@@ -180,6 +180,7 @@
   <!-- MAP -->
   <div class="screen" id="s-map">
     <div id="map"></div>
+    <button id="loc-enable" onclick="enableLocation()" style="display:none;position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1100;background:#1452F3;color:#fff;border:0;border-radius:999px;padding:12px 20px;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(20,82,243,.35)">📍 اضغط هنا لتفعيل الموقع</button>
     <div id="trail-bar" style="display:none;position:absolute;top:10px;left:10px;right:10px;z-index:1200;background:var(--card);border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:8px 10px;align-items:center;gap:7px">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="#1452F3" style="flex:0 0 auto"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg>
       <span style="font-size:12px;font-weight:800;flex:0 0 auto" data-i="trail_title">المسار</span>
@@ -434,11 +435,11 @@ const I18N = {
   upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
   upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 // ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
 const UPDATE_NOTE = {
-  0: "• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
-  1: "• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
+  0: "• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
+  1: "• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
 };
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 const ACCESS_CODES = ["AB-TRUST-2026"];
@@ -579,6 +580,8 @@ function visibleIds(){
 }
 function refresh(){
   if(!map) return;
+  const _lb=document.getElementById('loc-enable');
+  if(_lb){ const me=members[myId]; _lb.style.display = (!demoMode && myId && !(me && typeof me.lat==='number')) ? 'block' : 'none'; }
   const vis = new Set(visibleIds());
   for(const id of vis){
     const m = members[id];
@@ -781,7 +784,7 @@ function startTracking(){
   startWatch();
   // إن كان الإذن مرفوضاً مسبقاً، أبلغ المستخدم مباشرة
   try{ navigator.permissions && navigator.permissions.query({name:'geolocation'}).then(st=>{
-    if(st.state==='denied') toast(t('loc_denied'));
+    geoDiag.perm=st.state;
     st.onchange=()=>{ if(st.state==='granted') startTracking(); };
   }).catch(()=>{}); }catch(e){}
 }
@@ -796,6 +799,15 @@ function fallbackPos(quiet){
   members[myId].noloc = true;
   refresh(); if(!quiet) toast(t('loc_off'));
 }
+window.enableLocation = ()=>{
+  if(!navigator.geolocation){ toast(t('loc_off')); return; }
+  _geoWarned=false;
+  navigator.geolocation.getCurrentPosition(
+    (p)=>{ onPos(p); startWatch(); },
+    (e)=>{ onGeoErr(e); if(e && e.code===1) toast(lang?'Denied by Safari/Chrome: Website settings → Location → Allow, then reload':'مرفوض من المتصفح: إعدادات الموقع الإلكتروني ← الموقع ← سماح، ثم أعد تحميل الصفحة'); },
+    {enableHighAccuracy:true, maximumAge:0, timeout:20000}
+  );
+};
 window.openDiag = async ()=>{
   let perm='unsupported';
   try{ if(navigator.permissions){ perm=(await navigator.permissions.query({name:'geolocation'})).state; } }catch(e){ perm='n/a'; }
@@ -824,7 +836,7 @@ window.diagRetry = ()=>{
   navigator.geolocation.getCurrentPosition((p)=>{ onPos(p); openDiag(); }, (e)=>{ onGeoErr(e); openDiag(); }, {enableHighAccuracy:false, maximumAge:0, timeout:20000});
   if(watchId===null) startWatch();
 };
-window.recenter = ()=>{ const m=members[myId]; if(m && typeof m.lat==='number' && map){ map.setView([m.lat,m.lng],16); } else { window._centered=false; startTracking(); } };
+window.recenter = ()=>{ const m=members[myId]; if(m && typeof m.lat==='number' && map){ map.setView([m.lat,m.lng],16); } else { window._centered=false; enableLocation(); } };
 window.toggleShare = ()=>{
   sharing=!sharing;
   const btn=document.getElementById('share-toggle').querySelector('span');
