@@ -213,6 +213,9 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
         <span data-i="update_btn">تحديث التطبيق</span><span id="app-ver" style="opacity:.55;font-size:10px;margin-inline-start:4px"></span>
       </button>
+      <button class="btn ghost" style="margin-top:8px;font-size:12px;color:var(--muted);background:var(--bg)" onclick="openDiag()">
+        <span>🩺 فحص الموقع / Location check</span>
+      </button>
       <button class="btn ghost" id="logout-btn" style="margin-top:8px;font-size:12px;color:var(--danger);background:var(--danger-soft)" onclick="if(confirm(I18N.logout_q[lang]))doLogout()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.4 1.4L18.2 11H8v2h10.2l-2.6 2.6L17 17l5-5-5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/></svg>
         <span data-i="logout_btn">تسجيل الخروج</span>
@@ -292,6 +295,16 @@
       <p id="upd-note" style="text-align:start;white-space:pre-line"></p>
       <button class="btn primary" id="upd-primary" onclick="updPrimary()" style="margin-bottom:8px"><span>تحديث الآن</span></button>
       <button class="btn ghost" onclick="closeModal('m-update')"><span id="upd-secondary">لاحقاً</span></button>
+    </div>
+  </div>
+
+  <!-- LOCATION DIAGNOSTICS -->
+  <div class="modal" id="m-diag">
+    <div class="box">
+      <h3 style="margin-top:0">🩺 فحص الموقع</h3>
+      <pre id="diag-text" dir="ltr" style="text-align:left;white-space:pre-wrap;font-size:11px;background:var(--bg);padding:10px;border-radius:10px;max-height:50dvh;overflow:auto"></pre>
+      <button class="btn primary" onclick="diagRetry()" style="margin-bottom:8px"><span>طلب الموقع الآن</span></button>
+      <button class="btn ghost" onclick="closeModal('m-diag')"><span>إغلاق</span></button>
     </div>
   </div>
 
@@ -421,11 +434,11 @@ const I18N = {
   upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
   upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 // ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
 const UPDATE_NOTE = {
-  0: "• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
-  1: "• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
+  0: "• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
+  1: "• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
 };
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 const ACCESS_CODES = ["AB-TRUST-2026"];
@@ -507,7 +520,13 @@ function setupCircle(){
     if(bl.includes(myId) && !banned){ handleBanned(); return; }
     members = {};
     for(const id in raw){ if(bl.includes(id)) continue; members[id]=raw[id]; if(ov[id]) members[id].name=ov[id]; }
-    if(members[myId]) members[myId].you=true;
+    if(members[myId]){
+      members[myId].you=true;
+      // احتفظ بموقعي المحلي إن كان أحدث مما في السيرفر (أو لم يُحفظ بعد)
+      if(prevYou && typeof prevYou.lat==='number' && (typeof members[myId].lat!=='number' || (prevYou.updated||0)>(members[myId].updated||0))){
+        members[myId].lat=prevYou.lat; members[myId].lng=prevYou.lng; members[myId].updated=prevYou.updated; members[myId].noloc=false;
+      }
+    }
     else if(prevYou && !banned){ members[myId]=prevYou; }
     updateGroupBtn();
     refresh();
@@ -518,7 +537,8 @@ async function writeMyLocation(lat,lng,status){
   const {db,fsMod}=fb;
   const data={name:myName, status:status||'safe', updated:Date.now()};
   if(typeof lat==='number' && typeof lng==='number'){ data.lat=lat; data.lng=lng; }
-  try{ await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), data, {merge:true}); }catch(e){ console.warn('write loc', e); }
+  try{ await fsMod.setDoc(fsMod.doc(db,'circles',circleId,'members',myId), data, {merge:true}); geoDiag.writeOk++; geoDiag.writeErr=null; }
+  catch(e){ console.warn('write loc', e); geoDiag.writeErr=(e&&(e.code||e.message))||String(e); }
 }
 
 /* ---------- Demo data ---------- */
@@ -708,8 +728,10 @@ async function persistHistory(){
 }
 
 /* ---------- Geolocation ---------- */
+const geoDiag={fixes:0,lastFix:null,acc:null,errors:[],writeOk:0,writeErr:null};
 function onPos(pos){
   const {latitude:lat, longitude:lng}=pos.coords;
+  geoDiag.fixes++; geoDiag.lastFix=new Date().toLocaleTimeString(); geoDiag.acc=Math.round(pos.coords.accuracy||0);
   if(!members[myId]) members[myId]={name:myName,you:true,status:'safe'};
   members[myId].lat=lat; members[myId].lng=lng; members[myId].updated=Date.now(); members[myId].noloc=false;
   if(sharing){ writeMyLocation(lat,lng,members[myId].status); pushHistory(lat,lng); }
@@ -719,6 +741,8 @@ function onPos(pos){
 function onGeoErr(err){
   const code = err && err.code;
   console.warn('geo error', code, err && err.message);
+  geoDiag.errors.push(new Date().toLocaleTimeString()+' code='+code+' '+((err&&err.message)||''));
+  if(geoDiag.errors.length>6) geoDiag.errors.shift();
   const hasFix = members[myId] && typeof members[myId].lat==='number';
   if(code===1){ // رفض الإذن: أوقف المحاولات وأبلغ المستخدم
     if(watchId!==null){ try{ navigator.geolocation.clearWatch(watchId); }catch(e){} watchId=null; }
@@ -772,6 +796,34 @@ function fallbackPos(quiet){
   members[myId].noloc = true;
   refresh(); if(!quiet) toast(t('loc_off'));
 }
+window.openDiag = async ()=>{
+  let perm='unsupported';
+  try{ if(navigator.permissions){ perm=(await navigator.permissions.query({name:'geolocation'})).state; } }catch(e){ perm='n/a'; }
+  const m=members[myId]||{};
+  const lines=[
+    'version: v'+APP_VERSION,
+    'secure context: '+window.isSecureContext,
+    'geolocation API: '+(!!navigator.geolocation),
+    'permission: '+perm,
+    'in-app browser: '+isInApp(),
+    'standalone (installed): '+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches || !!navigator.standalone),
+    'watching: '+(watchId!==null)+' highAcc='+_highAcc,
+    'fixes received: '+geoDiag.fixes+(geoDiag.lastFix?(' (last '+geoDiag.lastFix+', ±'+geoDiag.acc+'m)'):''),
+    'my lat/lng: '+(typeof m.lat==='number'?(m.lat.toFixed(4)+', '+m.lng.toFixed(4)):'none'),
+    'sharing: '+sharing+'  banned: '+banned,
+    'server writes ok: '+geoDiag.writeOk+(geoDiag.writeErr?('  LAST ERROR: '+geoDiag.writeErr):''),
+    'circle: '+circleId+'  owner: '+(circleId?isOwner():'?'),
+    'errors:', ...(geoDiag.errors.length?geoDiag.errors:['(none)']),
+    'UA: '+navigator.userAgent
+  ];
+  document.getElementById('diag-text').textContent=lines.join('\n');
+  document.getElementById('m-diag').classList.add('show');
+};
+window.diagRetry = ()=>{
+  if(!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition((p)=>{ onPos(p); openDiag(); }, (e)=>{ onGeoErr(e); openDiag(); }, {enableHighAccuracy:false, maximumAge:0, timeout:20000});
+  if(watchId===null) startWatch();
+};
 window.recenter = ()=>{ const m=members[myId]; if(m && typeof m.lat==='number' && map){ map.setView([m.lat,m.lng],16); } else { window._centered=false; startTracking(); } };
 window.toggleShare = ()=>{
   sharing=!sharing;
