@@ -1,7 +1,7 @@
 /* Trust Tracking — Service Worker
    يمنح: سرعة، عمل بلا إنترنت، وتحديثاً فورياً على نفس الصفحة دون إعادة تثبيت.
    غيّر الرقم في CACHE عند كل إصدار جديد لتفعيل زر «تحديث متوفّر». */
-const CACHE = 'trust-v2.3';
+const CACHE = 'trust-v2.4';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e)=>{

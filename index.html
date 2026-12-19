@@ -435,14 +435,13 @@ const I18N = {
   upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
   upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 // ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
 const UPDATE_NOTE = {
-  0: "• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
-  1: "• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
+  0: "• حماية أكواد تفعيل Trust+\n• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
+  1: "• Secured Trust+ activation codes\n• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
 };
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
-const ACCESS_CODES = ["AB-TRUST-2026"];
 let lang = 0;
 window.setLang = (l)=>{
   lang = l==='ar'?0:1;
@@ -859,7 +858,17 @@ window.openInvite = ()=>{
 };
 window.openPremium = ()=>document.getElementById('m-premium').classList.add('show');
 window.subscribePlus = ()=>{ closeModal('m-premium'); toast(t('sub_soon')); };
-function isPlus(){ return localStorage.getItem('trust_plus')==='1'; }
+/* Trust+: الحالة تُقرأ من Firebase (subs/{uid}) ولا يمكن للمستخدم كتابتها إلا بكود صالح غير مستخدم */
+let plusUntil=0;
+function isPlus(){ return plusUntil > Date.now(); }
+async function loadPlus(){
+  if(demoMode||!fb||!myId) return;
+  try{
+    const d = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db,'subs',myId));
+    if(d.exists()){ const v=d.data(); const st=v.start&&v.start.toMillis?v.start.toMillis():0; plusUntil = st + (v.days||0)*86400000; }
+  }catch(e){ console.warn('plus load', e); }
+  applyPremiumUI();
+}
 function applyPremiumUI(){
   const bar = document.querySelector('.upsell');
   if(bar && isPlus()){
@@ -868,15 +877,23 @@ function applyPremiumUI(){
     bar.innerHTML = '<span data-i="plus_active">'+t('plus_active')+'</span>';
   }
 }
-window.redeemCode = ()=>{
+window.redeemCode = async ()=>{
   const el = document.getElementById('redeem-input');
   const val = (el.value||'').trim().toUpperCase();
-  const ok = ACCESS_CODES.some(c => c.toUpperCase() === val);
-  if(ok){
-    localStorage.setItem('trust_plus','1');
-    if(!demoMode && fb && members[myId]){ try{ fb.fsMod.setDoc(fb.fsMod.doc(fb.db,'circles',circleId,'members',myId),{plus:true},{merge:true}); }catch(e){} }
-    closeModal('m-premium'); toast(t('redeem_ok')); applyPremiumUI();
-  } else { toast(t('redeem_bad')); }
+  if(!val || demoMode || !fb || !myId){ toast(t('redeem_bad')); return; }
+  const {db,fsMod}=fb;
+  const codeRef = fsMod.doc(db,'codes',val);
+  try{
+    await fsMod.runTransaction(db, async (tx)=>{
+      const c = await tx.get(codeRef);
+      if(!c.exists() || c.data().used) throw new Error('bad');
+      const days = c.data().days||30;
+      tx.update(codeRef, {used:true, usedBy:myId, usedAt:fsMod.serverTimestamp()});
+      tx.set(fsMod.doc(db,'subs',myId), {code:val, days, start:fsMod.serverTimestamp()});
+    });
+    el.value='';
+    closeModal('m-premium'); toast(t('redeem_ok')); await loadPlus();
+  }catch(e){ console.warn('redeem', e); toast(t('redeem_bad')); }
 };
 // نسخ موثوق: يجرّب واجهة الحافظة ثم طريقة احتياطية تعمل في المتصفّحات التي تمنع النسخ التلقائي
 async function copyText(txt){
@@ -967,7 +984,8 @@ async function enterApp(user){
   badge.className='badge'; badge.setAttribute('data-i','mode_live'); badge.textContent=t('mode_live');
   setupCircle();
   initMap(AMMAN);
-  applyPremiumUI();
+  localStorage.removeItem('trust_plus'); // الحالة القديمة المحلية لم تعد معتمدة
+  loadPlus();
   if(!isOwner()){
     const u2=document.querySelector('.upsell'); if(u2) u2.style.display='none';
     const ib=document.getElementById('invite-btn'); if(ib) ib.style.display='none';
