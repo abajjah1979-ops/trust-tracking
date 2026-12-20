@@ -482,11 +482,11 @@ const I18N = {
   upd_done_title:["تم التحديث ✓ — ما الجديد","Updated ✓ — What's new"],
   upd_ok:["حسناً","Got it"]
 };
-const APP_VERSION = '2.8';
+const APP_VERSION = '2.9';
 // ملاحظات الإصدار الحالي — تظهر للمستخدم في رسالة «ما الجديد» بعد التحديث. حدّثها عند كل إصدار.
 const UPDATE_NOTE = {
-  0: "• باقات جديدة: تجربة 3 أيام، Trust+ (شخصان) وغير محدود\n• إصلاح انضمام الأفراد عبر رابط الدعوة\n• شاشة المالك لإنشاء أكواد Trust+\n• نقل التطبيق إلى خادم جديد — يرجى إنشاء حساب جديد\n• حماية أكواد تفعيل Trust+\n• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
-  1: "• New plans: 3-day trial, Trust+ (2 people) and Unlimited\n• Fixed joining via invite link\n• Owner screen to create Trust+ codes\n• Moved to a new server — please create a new account\n• Secured Trust+ activation codes\n• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
+  0: "• عرض وقت آخر تحديث فعلي لموقع كل فرد\n• باقات جديدة: تجربة 3 أيام، Trust+ (شخصان) وغير محدود\n• إصلاح انضمام الأفراد عبر رابط الدعوة\n• شاشة المالك لإنشاء أكواد Trust+\n• نقل التطبيق إلى خادم جديد — يرجى إنشاء حساب جديد\n• حماية أكواد تفعيل Trust+\n• زر «اضغط هنا لتفعيل الموقع» على الخريطة\n• زر «فحص الموقع» لتشخيص المشكلة\n• إصلاح عدم ظهور الموقع على الأجهزة الجديدة\n• إصلاح تحديد الموقع على الآيفونات الجديدة (iOS 17+)\n• تسجيل دخول دائم بحساب\n• سجل حركة الفرد (المسار السابق)",
+  1: "• Shows real last-update time for each member\n• New plans: 3-day trial, Trust+ (2 people) and Unlimited\n• Fixed joining via invite link\n• Owner screen to create Trust+ codes\n• Moved to a new server — please create a new account\n• Secured Trust+ activation codes\n• «Tap to enable location» button on the map\n• New «Location check» button\n• Fixed location not showing on new devices\n• Fixed location on newer iPhones (iOS 17+)\n• Permanent account login\n• Member movement history"
 };
 // رموز التفعيل السرية — تفتح Trust+ بدون اشتراك. غيّرها/أضف ما تشاء بين علامات التنصيص.
 let lang = 0;
@@ -654,7 +654,18 @@ function refresh(){
   for(const id in markers){ if(!vis.has(id)){ map.removeLayer(markers[id]); delete markers[id]; } }
   renderMembers(); updatePlanUI();
 }
-function timeAgo(ts){ return t('updated_now'); }
+// آخر تحديث فعلي للموقع — حتى يعرف المالك إن كان الموقع قديماً (التطبيق مغلق على جهاز الفرد)
+function timeAgo(ts){
+  if(!ts) return t('updated_now');
+  const m=Math.floor((Date.now()-ts)/60000);
+  if(m<2) return lang?'updated now':'محدَّث الآن';
+  let txt;
+  if(m<60) txt = lang? m+' min ago' : 'آخر تحديث قبل '+m+' دقيقة';
+  else if(m<1440){ const h=Math.floor(m/60); txt = lang? h+' h ago' : 'آخر تحديث قبل '+h+' ساعة'; }
+  else { const d=Math.floor(m/1440); txt = lang? d+' d ago' : 'آخر تحديث قبل '+d+' يوم'; }
+  return (m>=15?'⚠️ ':'')+txt;
+}
+setInterval(()=>{ try{ if(typeof renderMembers==='function' && map) renderMembers(); }catch(e){} }, 60000);
 window.renderMembers = function(){
   const box = document.getElementById('members'); if(!box) return;
   let html='';
